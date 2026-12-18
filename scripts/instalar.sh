@@ -50,6 +50,11 @@ if [ "$MODE" != painel ]; then
 
   PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+  # Espera o agente antigo terminar de sair antes de ligar o novo.
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || break
+    sleep 0.5
+  done
   # O agente fica fora de Aplicativos: roda sozinho, não precisa de ícone.
   AGENT_APP="$SUPPORT/MeusMacsAgent.app"
   rm -rf "/Applications/MeusMacsAgent.app" "$HOME/Applications/MeusMacsAgent.app" "$AGENT_APP"
@@ -72,7 +77,12 @@ if [ "$MODE" != painel ]; then
 </dict>
 </plist>
 PL
-  launchctl bootstrap "gui/$(id -u)" "$PLIST"
+  if ! launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null; then
+    sleep 2
+    launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+    sleep 1
+    launchctl bootstrap "gui/$(id -u)" "$PLIST"
+  fi
   echo "  ✓ Agente rodando (registro em ~/Library/Logs/MeusMacsAgent.log)"
 fi
 
