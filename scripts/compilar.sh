@@ -49,12 +49,16 @@ if [ -z "${SIGN_IDENTITY:-}" ]; then
 fi
 SIGN_IDENTITY=${SIGN_IDENTITY:--}
 
+SIGNLOG="$HOME/Library/Logs/MeusMacs-assinatura.log"
+mkdir -p "$HOME/Library/Logs"
 sign() {
   if [ -n "$SIGN_KEYCHAIN" ]; then
-    codesign --force --keychain "$SIGN_KEYCHAIN" --sign "$SIGN_IDENTITY" --timestamp=none "$1" >/dev/null 2>&1 && return 0
+    security unlock-keychain -p "$(cat "$HOME/Library/Application Support/MeusMacs/assinatura.senha")" "$SIGN_KEYCHAIN" >>"$SIGNLOG" 2>&1
+    codesign --force --keychain "$SIGN_KEYCHAIN" --sign "$SIGN_IDENTITY" --timestamp=none "$1" >>"$SIGNLOG" 2>&1 && return 0
   else
-    codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$1" >/dev/null 2>&1 && return 0
+    codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$1" >>"$SIGNLOG" 2>&1 && return 0
   fi
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] codesign falhou em $1 com $SIGN_IDENTITY" >> "$SIGNLOG"
   echo "  (não foi possível usar o certificado; assinatura local)"
   codesign --force --sign - "$1" >/dev/null
 }
