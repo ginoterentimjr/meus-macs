@@ -12,28 +12,17 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            BrandHeader(subtitle: fleet.summary) {
+                Task { await fleet.refresh() }
+            }
             UpdateBanner(state: updater.state)
             mainContent
         }
-        .frame(minWidth: 700, minHeight: 480)
+        .background(GT.paper)
+        .ignoresSafeArea(edges: .top)
+        .frame(minWidth: 760, minHeight: 520)
         .navigationTitle("Meus Macs")
-        .navigationSubtitle(fleet.summary)
-        .toolbar {
-            ToolbarItem {
-                Button {
-                    Task { await fleet.refresh() }
-                } label: {
-                    Label("Atualizar", systemImage: "arrow.clockwise")
-                }
-                .help("Atualizar agora")
-            }
-            ToolbarItem {
-                SettingsLink {
-                    Label("Ajustes", systemImage: "gearshape")
-                }
-                .help("Ajustes")
-            }
-        }
+        .preferredColorScheme(.light)
     }
 
     @ViewBuilder private var mainContent: some View {
@@ -44,11 +33,12 @@ struct ContentView: View {
                 SearchingView()
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Eyebrow(text: "01 · Seus Macs")
                         ForEach(fleet.problems, id: \.self) { problem in
                             Label(problem, systemImage: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.orange)
-                                .font(.callout)
+                                .foregroundStyle(GT.terra)
+                                .font(GT.font(13, .medium))
                         }
                         LazyVGrid(columns: columns, spacing: 18) {
                             ForEach(fleet.machines) { machine in
@@ -56,7 +46,8 @@ struct ContentView: View {
                             }
                         }
                     }
-                    .padding(20)
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 22)
                 }
             }
         }
@@ -75,21 +66,22 @@ struct UpdateBanner: View {
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
                 Text("Instalando a versão nova do GitHub… o painel fecha e reabre sozinho em 1 ou 2 minutos.")
-                    .font(.callout)
+                    .font(GT.font(13, .medium))
+                    .foregroundStyle(GT.ink)
                 Spacer()
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
-            .background(Color.accentColor.opacity(0.12))
+            .background(GT.orange.opacity(0.14))
         case .failed(let message):
             HStack(spacing: 10) {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                Text(message).font(.callout)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(GT.terra)
+                Text(message).font(GT.font(13, .medium)).foregroundStyle(GT.ink)
                 Spacer()
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
-            .background(Color.orange.opacity(0.12))
+            .background(GT.terra.opacity(0.12))
         }
     }
 }
@@ -105,17 +97,21 @@ struct MachineCard: View {
             screen
 
             HStack(alignment: .center, spacing: 10) {
-                Image(systemName: machine.symbol)
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 32)
-                VStack(alignment: .leading, spacing: 2) {
+                ZStack {
+                    Circle().fill(Color(hex: 0xF3E4D8))
+                    Image(systemName: machine.symbol)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(GT.orange)
+                }
+                .frame(width: 38, height: 38)
+                VStack(alignment: .leading, spacing: 1) {
                     Text(machine.name)
-                        .font(.headline)
+                        .font(GT.font(15, .bold))
+                        .foregroundStyle(GT.ink)
                         .lineLimit(1)
                     Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(GT.font(11))
+                        .foregroundStyle(GT.muted)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
@@ -127,25 +123,26 @@ struct MachineCard: View {
             HStack(spacing: 10) {
                 if let endpoint = machine.endpoint {
                     Label(endpoint.route.label, systemImage: endpoint.route.symbol)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(GT.font(11))
+                        .foregroundStyle(GT.body)
                 }
                 Text(activity)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(GT.font(11))
+                    .foregroundStyle(GT.muted)
                     .lineLimit(1)
                 Spacer()
                 if machine.isSelf {
-                    Text("Este Mac")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                    Text("ESTE MAC")
+                        .font(GT.font(10, .bold))
+                        .tracking(1.5)
+                        .foregroundStyle(GT.orange)
                 } else {
                     Button {
                         fleet.control(machine)
                     } label: {
                         Label("Controlar", systemImage: "cursorarrow.rays")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(BrandPrimaryButton())
                     .disabled(!machine.online)
                 }
             }
@@ -153,19 +150,24 @@ struct MachineCard: View {
             if let status = machine.status, !status.screenSharingOn, !machine.isSelf {
                 Label("Compartilhamento de Tela desligado neste Mac. Ative em Ajustes do Sistema › Geral › Compartilhamento.",
                       systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(GT.font(11, .medium))
+                    .foregroundStyle(GT.terra)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(14)
+        .padding(.top, 4)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
+            // cartão claro com o filete no tom no alto
+            ZStack(alignment: .top) {
+                GT.card
+                (machine.online ? GT.orange : GT.rule).frame(height: 4)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor))
+                .strokeBorder(GT.rule)
         )
         .opacity(machine.online ? 1 : 0.65)
         .contextMenu { menu }
@@ -174,7 +176,7 @@ struct MachineCard: View {
     // A tela em miniatura
     private var screen: some View {
         ZStack {
-            Rectangle().fill(Color.black.opacity(0.88))
+            Rectangle().fill(GT.dark)
             if let image = machine.thumbnail {
                 Image(nsImage: image)
                     .resizable()
@@ -184,12 +186,13 @@ struct MachineCard: View {
             } else {
                 VStack(spacing: 8) {
                     Image(systemName: placeholderSymbol)
-                        .font(.system(size: 30))
+                        .font(.system(size: 30, weight: .light))
+                        .foregroundStyle(GT.gold)
                     Text(placeholderText)
-                        .font(.caption)
+                        .font(GT.font(12))
+                        .foregroundStyle(GT.cream)
                         .multilineTextAlignment(.center)
                 }
-                .foregroundStyle(.white.opacity(0.75))
                 .padding()
             }
         }
@@ -258,16 +261,20 @@ struct StatusPill: View {
     var body: some View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 7, height: 7)
-            Text(text).font(.caption2.weight(.semibold))
+            Text(text.uppercased())
+                .font(GT.font(9, .bold))
+                .tracking(1.2)
+                .foregroundStyle(GT.creamBright)
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 9)
         .padding(.vertical, 4)
-        .background(.ultraThinMaterial, in: Capsule())
+        .background(GT.dark.opacity(0.78), in: Capsule())
+        .overlay(Capsule().strokeBorder(GT.darkBorder))
     }
 
     private var color: Color {
         guard let status = machine.status else { return .gray }
-        return status.screenLocked ? .orange : .green
+        return status.screenLocked ? GT.orange : Color(hex: 0x5BBF6A)
     }
 
     private var text: String {
@@ -282,10 +289,11 @@ struct BatteryLabel: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: symbol)
-                .foregroundStyle(battery.percent <= 15 && !battery.onAC ? Color.red : Color.secondary)
+                .foregroundStyle(battery.percent <= 15 && !battery.onAC ? GT.terra : GT.muted)
             Text("\(battery.percent)%")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .font(GT.font(11, .medium))
+                .monospacedDigit()
+                .foregroundStyle(GT.body)
         }
         .help(battery.onAC ? (battery.charging ? "Carregando" : "Na tomada") : "Na bateria")
     }
@@ -308,15 +316,16 @@ struct MissingTokenView: View {
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: "key.horizontal")
-                .font(.system(size: 40))
-                .foregroundStyle(.secondary)
-            Text("Falta o token de acesso")
-                .font(.title2.weight(.semibold))
+                .font(.system(size: 40, weight: .light))
+                .foregroundStyle(GT.orange)
+            (Text("Falta o ").foregroundColor(GT.ink) + Text("token de acesso").foregroundColor(GT.orange))
+                .font(GT.font(22, .bold))
             Text("Instale o agente neste Mac com scripts/instalar.sh (o painel lê o token sozinho)\nou cole em Ajustes o token mostrado na instalação dos outros Macs.")
+                .font(GT.font(13))
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(GT.body)
             SettingsLink { Text("Abrir Ajustes") }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(BrandPrimaryButton())
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -326,12 +335,13 @@ struct MissingTokenView: View {
 struct SearchingView: View {
     var body: some View {
         VStack(spacing: 14) {
-            ProgressView()
-            Text("Procurando seus Macs…")
-                .font(.title2.weight(.semibold))
+            ProgressView().tint(GT.orange)
+            (Text("Procurando seus ").foregroundColor(GT.ink) + Text("Macs…").foregroundColor(GT.orange))
+                .font(GT.font(22, .bold))
             Text("Na mesma rede, os Macs com o agente aparecem sozinhos.\nFora de casa, use o Tailscale e, se precisar, cadastre os endereços em Ajustes.")
+                .font(GT.font(13))
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(GT.body)
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -407,6 +417,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .tint(GT.orange)
         .frame(width: 500, height: 600)
     }
 }

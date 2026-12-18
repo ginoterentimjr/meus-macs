@@ -2,6 +2,10 @@ import AppKit
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        GT.registerFonts()
+    }
+
     /// Fechar a janela não encerra o app: ele continua no menu da barra superior.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
@@ -20,6 +24,7 @@ struct MeusMacsApp: App {
                 .environmentObject(fleet)
                 .environmentObject(updater)
         }
+        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1100, height: 720)
 
         Settings {

@@ -16,18 +16,23 @@ mkdir -p build
 # O Spotlight não deve listar as cópias de trabalho (só as instaladas).
 touch build/.metadata_never_index
 
-# Ícone
-ICNS=build/AppIcon.icns
-if [ ! -f "$ICNS" ] || [ Resources/AppIcon.png -nt "$ICNS" ]; then
-  ICONSET=build/AppIcon.iconset
-  rm -rf "$ICONSET"; mkdir -p "$ICONSET"
-  for s in 16 32 128 256 512; do
-    sips -z $s $s Resources/AppIcon.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
-    sips -z $((s*2)) $((s*2)) Resources/AppIcon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
-  done
-  iconutil -c icns "$ICONSET" -o "$ICNS"
-  rm -rf "$ICONSET"
-fi
+# Ícones: o painel tem o ícone da marca; o agente mantém o seu (mudar o agente
+# faria o macOS pedir de novo a Gravação de Tela).
+make_icns() {
+  local png=$1 icns=$2
+  if [ ! -f "$icns" ] || [ "$png" -nt "$icns" ]; then
+    local set="${icns%.icns}.iconset"
+    rm -rf "$set"; mkdir -p "$set"
+    for s in 16 32 128 256 512; do
+      sips -z $s $s "$png" --out "$set/icon_${s}x${s}.png" >/dev/null
+      sips -z $((s*2)) $((s*2)) "$png" --out "$set/icon_${s}x${s}@2x.png" >/dev/null
+    done
+    iconutil -c icns "$set" -o "$icns"
+    rm -rf "$set"
+  fi
+}
+make_icns Resources/AppIcon.png build/AppIcon.icns
+make_icns Resources/AgentIcon.png build/AgentIcon.icns
 
 # Assinatura: usa um certificado de desenvolvedor se houver (a permissão de Gravação de Tela
 # sobrevive às atualizações); senão, assinatura local ("ad-hoc").
@@ -51,7 +56,15 @@ make_app() {
     /usr/libexec/PlistBuddy -c "Add :MeusMacsCommit string $(git rev-parse HEAD 2>/dev/null || echo '')" "$out/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Add :MeusMacsRepo string $(pwd)" "$out/Contents/Info.plist"
   fi
-  cp "$ICNS" "$out/Contents/Resources/AppIcon.icns"
+  if [ "$exe" = MeusMacs ]; then
+    cp build/AppIcon.icns "$out/Contents/Resources/AppIcon.icns"
+    # Identidade visual Gino Terentim: o galgo e a Poppins.
+    cp Resources/brand/logo-gt-mark.png "$out/Contents/Resources/"
+    mkdir -p "$out/Contents/Resources/Fonts"
+    cp Resources/brand/Fonts/*.ttf "$out/Contents/Resources/Fonts/"
+  else
+    cp build/AgentIcon.icns "$out/Contents/Resources/AppIcon.icns"
+  fi
   codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$out" >/dev/null 2>&1 \
     || codesign --force --sign - "$out" >/dev/null
   echo "  ✓ $out"
