@@ -51,7 +51,12 @@ final class Updater: ObservableObject {
         }
         defer { if manual { checking = false } }
 
-        var request = URLRequest(url: Self.latestURL)
+        // Sem cache: sempre a resposta mais recente do GitHub.
+        var components = URLComponents(url: Self.latestURL, resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "t", value: String(Int(Date().timeIntervalSince1970)))]
+        var request = URLRequest(url: components.url ?? Self.latestURL)
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
         request.setValue("application/vnd.github.sha", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 10
         guard let (data, response) = try? await URLSession.shared.data(for: request),
