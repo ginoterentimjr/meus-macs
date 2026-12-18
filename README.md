@@ -22,7 +22,7 @@ Painel para ver e controlar todos os meus Macs (MacBook Air, MacBook Pro e iMac)
    de Tela ligado         de Tela ligado             de Tela ligado
 ```
 
-- **MeusMacsAgent**: roda em segundo plano em cada Mac. Diz ao painel o nome, o modelo, a bateria, se a tela está bloqueada e há quanto tempo o Mac está parado, e manda uma miniatura da tela. Só responde a quem tem o token.
+- **MeusMacsAgent**: roda em segundo plano em cada Mac (fica em `~/Library/Application Support/MeusMacs`, sem ícone em Aplicativos). Diz ao painel o nome, o modelo, a bateria, se a tela está bloqueada e há quanto tempo o Mac está parado, e manda uma miniatura da tela. Só responde a quem tem o token.
 - **Meus Macs**: o painel. Mostra os Macs em cartões, com a tela ao vivo. Um clique em **Controlar** (ou dois cliques na miniatura) abre o controle completo pelo Compartilhamento de Tela do próprio macOS, que é rápido, criptografado e tem modo de alto desempenho nos Macs com Apple Silicon. Fica também na barra de menus, com atalho para cada Mac.
 - **Fora de casa**: o Tailscale liga os Macs numa rede privada sem abrir porta no roteador. O painel pergunta ao próprio Tailscale quais Macs da sua rede estão ligados e os encontra sozinho, mesmo que nunca tenham estado na mesma rede local.
 

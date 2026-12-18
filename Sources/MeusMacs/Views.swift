@@ -6,10 +6,37 @@ import MeusMacsCore
 
 struct ContentView: View {
     @EnvironmentObject private var fleet: Fleet
+    @EnvironmentObject private var updater: Updater
 
     private let columns = [GridItem(.adaptive(minimum: 320, maximum: 560), spacing: 18)]
 
     var body: some View {
+        VStack(spacing: 0) {
+            UpdateBanner(state: updater.state)
+            mainContent
+        }
+        .frame(minWidth: 700, minHeight: 480)
+        .navigationTitle("Meus Macs")
+        .navigationSubtitle(fleet.summary)
+        .toolbar {
+            ToolbarItem {
+                Button {
+                    Task { await fleet.refresh() }
+                } label: {
+                    Label("Atualizar", systemImage: "arrow.clockwise")
+                }
+                .help("Atualizar agora")
+            }
+            ToolbarItem {
+                SettingsLink {
+                    Label("Ajustes", systemImage: "gearshape")
+                }
+                .help("Ajustes")
+            }
+        }
+    }
+
+    @ViewBuilder private var mainContent: some View {
         Group {
             if !fleet.hasToken {
                 MissingTokenView()
@@ -33,24 +60,36 @@ struct ContentView: View {
                 }
             }
         }
-        .frame(minWidth: 700, minHeight: 480)
-        .navigationTitle("Meus Macs")
-        .navigationSubtitle(fleet.summary)
-        .toolbar {
-            ToolbarItem {
-                Button {
-                    Task { await fleet.refresh() }
-                } label: {
-                    Label("Atualizar", systemImage: "arrow.clockwise")
-                }
-                .help("Atualizar agora")
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct UpdateBanner: View {
+    let state: Updater.State
+
+    var body: some View {
+        switch state {
+        case .idle:
+            EmptyView()
+        case .updating:
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                Text("Instalando a versão nova do GitHub… o painel fecha e reabre sozinho em 1 ou 2 minutos.")
+                    .font(.callout)
+                Spacer()
             }
-            ToolbarItem {
-                SettingsLink {
-                    Label("Ajustes", systemImage: "gearshape")
-                }
-                .help("Ajustes")
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .background(Color.accentColor.opacity(0.12))
+        case .failed(let message):
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Text(message).font(.callout)
+                Spacer()
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .background(Color.orange.opacity(0.12))
         }
     }
 }
@@ -302,6 +341,7 @@ struct SearchingView: View {
 // MARK: - Ajustes
 
 struct SettingsView: View {
+    @EnvironmentObject private var updater: Updater
     @AppStorage(PanelSettings.tokenKey) private var token = ""
     @AppStorage(PanelSettings.hostsKey) private var hosts = ""
     @AppStorage(PanelSettings.intervalKey) private var interval = 3.0
@@ -342,9 +382,21 @@ struct SettingsView: View {
             } header: {
                 Text("Atualização")
             }
+
+            Section {
+                LabeledContent("Versão instalada", value: updater.shortVersion)
+                Button("Procurar versão nova agora") {
+                    Task { await updater.check() }
+                }
+                Text("Ao abrir, o painel confere o GitHub e, se houver versão nova, se atualiza e reabre sozinho.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text("Versão")
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 500, height: 480)
+        .frame(width: 500, height: 600)
     }
 }
 

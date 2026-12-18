@@ -12,21 +12,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct MeusMacsApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var fleet = Fleet()
+    @StateObject private var updater = Updater()
 
     var body: some Scene {
         Window("Meus Macs", id: "principal") {
             ContentView()
                 .environmentObject(fleet)
+                .environmentObject(updater)
         }
         .defaultSize(width: 1100, height: 720)
 
         Settings {
             SettingsView()
+                .environmentObject(updater)
         }
 
         MenuBarExtra("Meus Macs", systemImage: "display.2") {
             MenuBarContent()
                 .environmentObject(fleet)
+                .environmentObject(updater)
         }
     }
 }

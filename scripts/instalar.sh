@@ -50,8 +50,10 @@ if [ "$MODE" != painel ]; then
 
   PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-  rm -rf "$DEST/MeusMacsAgent.app"
-  cp -R build/MeusMacsAgent.app "$DEST/"
+  # O agente fica fora de Aplicativos: roda sozinho, não precisa de ícone.
+  AGENT_APP="$SUPPORT/MeusMacsAgent.app"
+  rm -rf "/Applications/MeusMacsAgent.app" "$HOME/Applications/MeusMacsAgent.app" "$AGENT_APP"
+  ditto build/MeusMacsAgent.app "$AGENT_APP"
   mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
   cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
@@ -60,7 +62,7 @@ if [ "$MODE" != painel ]; then
 <dict>
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key>
-  <array><string>$DEST/MeusMacsAgent.app/Contents/MacOS/MeusMacsAgent</string></array>
+  <array><string>$AGENT_APP/Contents/MacOS/MeusMacsAgent</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>10</integer>
@@ -78,9 +80,12 @@ if [ "$MODE" != agente ]; then
   echo "→ Instalando o painel…"
   osascript -e 'tell application id "com.ginoterentim.meusmacs" to quit' >/dev/null 2>&1 || true
   rm -rf "$DEST/Meus Macs.app"
-  cp -R "build/Meus Macs.app" "$DEST/"
+  ditto "build/Meus Macs.app" "$DEST/Meus Macs.app"
   echo "  ✓ $DEST/Meus Macs.app"
 fi
+
+# Remove as cópias de trabalho, para o Mac mostrar um único "Meus Macs".
+rm -rf build/*.app
 
 echo
 echo "────────────────────────────────────────────────────────"
@@ -115,5 +120,6 @@ fi
 echo "────────────────────────────────────────────────────────"
 
 if [ "$MODE" != agente ]; then
-  open "$DEST/Meus Macs.app"
+  sleep 2
+  open "$DEST/Meus Macs.app" || open -a "Meus Macs" || true
 fi

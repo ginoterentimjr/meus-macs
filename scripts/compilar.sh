@@ -13,6 +13,8 @@ swift build -c release --product MeusMacs
 swift build -c release --product MeusMacsAgent
 BIN=$(swift build -c release --show-bin-path)
 mkdir -p build
+# O Spotlight não deve listar as cópias de trabalho (só as instaladas).
+touch build/.metadata_never_index
 
 # Ícone
 ICNS=build/AppIcon.icns
@@ -43,6 +45,12 @@ make_app() {
   mkdir -p "$out/Contents/MacOS" "$out/Contents/Resources"
   cp "$BIN/$exe" "$out/Contents/MacOS/$exe"
   cp "$plist" "$out/Contents/Info.plist"
+  if [ "$exe" = MeusMacs ]; then
+    # Versão e pasta do repositório, para a atualização automática do painel.
+    # (Só no painel: mudar o agente faria o macOS pedir de novo a Gravação de Tela.)
+    /usr/libexec/PlistBuddy -c "Add :MeusMacsCommit string $(git rev-parse HEAD 2>/dev/null || echo '')" "$out/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Add :MeusMacsRepo string $(pwd)" "$out/Contents/Info.plist"
+  fi
   cp "$ICNS" "$out/Contents/Resources/AppIcon.icns"
   codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$out" >/dev/null 2>&1 \
     || codesign --force --sign - "$out" >/dev/null

@@ -5,6 +5,7 @@ LABEL=com.ginoterentim.meusmacs.agent
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
 rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
 osascript -e 'tell application id "com.ginoterentim.meusmacs" to quit' >/dev/null 2>&1
+rm -rf "$HOME/Library/Application Support/MeusMacs/MeusMacsAgent.app"
 for dir in /Applications "$HOME/Applications"; do
   rm -rf "$dir/MeusMacsAgent.app" "$dir/Meus Macs.app"
 done
