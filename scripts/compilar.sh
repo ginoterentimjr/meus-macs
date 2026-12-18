@@ -51,16 +51,35 @@ SIGN_IDENTITY=${SIGN_IDENTITY:--}
 
 SIGNLOG="$HOME/Library/Logs/MeusMacs-assinatura.log"
 mkdir -p "$HOME/Library/Logs"
-sign() {
-  if [ -n "$SIGN_KEYCHAIN" ]; then
-    security unlock-keychain -p "$(cat "$HOME/Library/Application Support/MeusMacs/assinatura.senha")" "$SIGN_KEYCHAIN" >>"$SIGNLOG" 2>&1
-    codesign --force --keychain "$SIGN_KEYCHAIN" --sign "$SIGN_IDENTITY" --timestamp=none "$1" >>"$SIGNLOG" 2>&1 && return 0
-  else
-    codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$1" >>"$SIGNLOG" 2>&1 && return 0
+# O codesign só acha o certificado se o chaveiro do Meus Macs estiver na lista
+# de chaveiros do usuário: inclui sem tirar nenhum dos que já estão lá.
+if [ -n "$SIGN_KEYCHAIN" ]; then
+  CURRENT=()
+  while IFS= read -r line; do
+    line=$(echo "$line" | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//')
+    [ -n "$line" ] && CURRENT+=("$line")
+  done < <(security list-keychains -d user)
+  if ! printf '%s\n' "${CURRENT[@]}" | grep -qxF "$SIGN_KEYCHAIN"; then
+    security list-keychains -d user -s "${CURRENT[@]}" "$SIGN_KEYCHAIN" >>"$SIGNLOG" 2>&1
   fi
-  echo "[$(date '+%Y-%m-%d %H:%M:%S')] codesign falhou em $1 com $SIGN_IDENTITY" >> "$SIGNLOG"
-  echo "  (não foi possível usar o certificado; assinatura local)"
+  security unlock-keychain -p "$(cat "$HOME/Library/Application Support/MeusMacs/assinatura.senha")" "$SIGN_KEYCHAIN" >>"$SIGNLOG" 2>&1
+fi
+
+# Assina e deixa em SIGNED_WITH a identidade de fato usada ("-" se caiu na local).
+sign() {
+  if [ "$SIGN_IDENTITY" != "-" ]; then
+    if [ -n "$SIGN_KEYCHAIN" ]; then
+      codesign --force --keychain "$SIGN_KEYCHAIN" --sign "$SIGN_IDENTITY" --timestamp=none "$1" >>"$SIGNLOG" 2>&1 \
+        || codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$1" >>"$SIGNLOG" 2>&1
+    else
+      codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$1" >>"$SIGNLOG" 2>&1
+    fi
+    if [ $? -eq 0 ]; then SIGNED_WITH="$SIGN_IDENTITY"; return 0; fi
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] codesign falhou em $1 com $SIGN_IDENTITY" >> "$SIGNLOG"
+    echo "  (não foi possível usar o certificado; assinatura local)"
+  fi
   codesign --force --sign - "$1" >/dev/null
+  SIGNED_WITH="-"
 }
 
 make_app() {
@@ -85,20 +104,20 @@ make_app() {
   else
     cp build/AgentIcon.icns "$out/Contents/Resources/AppIcon.icns"
   fi
-  if [ "$exe" = MeusMacsAgent ]; then
-    # Impressão digital do agente (código, Info.plist, ícone e certificado), gravada
-    # antes de assinar: o instalador só troca o agente quando ela muda.
-    { shasum -a 256 "$out/Contents/MacOS/$exe" "$out/Contents/Info.plist" \
-        "$out/Contents/Resources/AppIcon.icns" | awk '{print $1}'; echo "$SIGN_IDENTITY"; } \
-      | shasum -a 256 | awk '{print $1}' > build/MeusMacsAgent.hash
-  fi
+  CONTENT=$(shasum -a 256 "$out/Contents/MacOS/$exe" "$out/Contents/Info.plist" \
+    "$out/Contents/Resources/AppIcon.icns" | awk '{print $1}' | shasum -a 256 | awk '{print $1}')
   sign "$out"
+  if [ "$exe" = MeusMacsAgent ]; then
+    # Impressão digital do agente: conteúdo antes de assinar + a assinatura usada.
+    # O instalador só troca o agente quando ela muda.
+    printf '%s %s\n' "$CONTENT" "$SIGNED_WITH" > build/MeusMacsAgent.hash
+  fi
   echo "  ✓ $out"
 }
 
 make_app MeusMacs "Meus Macs" Resources/MeusMacs-Info.plist
 make_app MeusMacsAgent MeusMacsAgent Resources/MeusMacsAgent-Info.plist
-if [ "$SIGN_IDENTITY" = "-" ]; then
+if [ "${SIGNED_WITH:-}" = "-" ]; then
   echo "  (assinatura local; ao atualizar o agente, pode ser preciso religar a Gravação de Tela)"
 elif [ -n "$SIGN_KEYCHAIN" ]; then
   echo "  (assinado com o certificado fixo deste Mac)"
