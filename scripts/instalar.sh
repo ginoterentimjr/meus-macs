@@ -74,6 +74,7 @@ if [ "$MODE" != painel ] && [ "$AGENT_UNCHANGED" = 0 ]; then
   rm -rf "/Applications/MeusMacsAgent.app" "$HOME/Applications/MeusMacsAgent.app" "$AGENT_APP"
   ditto build/MeusMacsAgent.app "$AGENT_APP"
   cp build/MeusMacsAgent.hash "$SUPPORT/agent.hash"
+  rm -f "$SUPPORT/ajustes-abertos"
   mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
   cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>

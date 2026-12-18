@@ -40,6 +40,7 @@ var permissionTimer: DispatchSourceTimer?
 let hadPermissionAtStart = CGPreflightScreenCaptureAccess()
 if !hadPermissionAtStart {
     agentLog("Sem permissão de Gravação de Tela. Pedindo ao macOS…")
+    prepareScreenCapturePermission()
     CGRequestScreenCaptureAccess()
     let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
     timer.schedule(deadline: .now() + 5, repeating: 5)
@@ -61,6 +62,41 @@ let txt = NWTXTRecord([
     "v": MeusMacs.agentVersion,
 ])
 let service = NWListener.Service(name: status.computerName, type: MeusMacs.serviceType, domain: nil, txtRecord: txt)
+
+/// Sem permissão: apaga, uma vez, a linha antiga do macOS presa a uma assinatura
+/// anterior do agente, e abre a tela exata da chave (no máximo a cada 6 horas),
+/// para a pessoa só precisar ligar a chave.
+func prepareScreenCapturePermission() {
+    let fm = FileManager.default
+    try? fm.createDirectory(at: MeusMacs.supportDirectory, withIntermediateDirectories: true)
+
+    let resetMarker = MeusMacs.supportDirectory.appendingPathComponent("permissao-redefinida")
+    if !fm.fileExists(atPath: resetMarker.path) {
+        run("/usr/bin/tccutil", ["reset", "ScreenCapture", "com.ginoterentim.meusmacs.agent"])
+        fm.createFile(atPath: resetMarker.path, contents: Data())
+        agentLog("Linha antiga de Gravação de Tela redefinida")
+    }
+
+    let paneMarker = MeusMacs.supportDirectory.appendingPathComponent("ajustes-abertos")
+    let lastOpened = (try? fm.attributesOfItem(atPath: paneMarker.path)[.modificationDate] as? Date) ?? .distantPast
+    if Date().timeIntervalSince(lastOpened) > 6 * 3600 {
+        run("/usr/bin/open", ["x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"])
+        fm.createFile(atPath: paneMarker.path, contents: Data())
+        agentLog("Tela de Gravação de Tela aberta para ligar a chave do MeusMacsAgent")
+    }
+}
+
+@discardableResult
+func run(_ path: String, _ arguments: [String]) -> Int32 {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: path)
+    process.arguments = arguments
+    process.standardOutput = FileHandle.nullDevice
+    process.standardError = FileHandle.nullDevice
+    do { try process.run() } catch { return -1 }
+    process.waitUntilExit()
+    return process.terminationStatus
+}
 
 func authorized(_ request: HTTPRequest) -> Bool {
     guard let header = request.headers["authorization"], header.hasPrefix("Bearer ") else { return false }
