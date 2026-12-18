@@ -9,6 +9,7 @@ import MeusMacsCore
 //   GET  /status      → AgentStatus em JSON            (com token)
 //   GET  /screen.jpg  → miniatura da tela (?w=640)      (com token)
 //   POST /restart     → encerra; o launchd reinicia    (com token)
+//   POST /update      → pede ao painel deste Mac que se atualize (com token)
 
 setvbuf(stdout, nil, _IOLBF, 0)
 
@@ -106,7 +107,19 @@ do {
             respond(.message("Reiniciando", status: 200))
             DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { exit(0) }
 
-        case (_, "/status"), (_, "/screen.jpg"), (_, "/restart"):
+        case ("POST", "/update"):
+            agentLog("Atualização pedida por \(request.remoteHost)")
+            let opener = Process()
+            opener.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            opener.arguments = ["-g", "meusmacs://atualizar"]
+            do {
+                try opener.run()
+                respond(.message("Atualização iniciada", status: 200))
+            } catch {
+                respond(.message("Não foi possível abrir o painel deste Mac", status: 503))
+            }
+
+        case (_, "/status"), (_, "/screen.jpg"), (_, "/restart"), (_, "/update"):
             respond(.message("Método não permitido", status: 405))
 
         default:

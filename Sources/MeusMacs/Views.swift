@@ -357,6 +357,7 @@ struct SearchingView: View {
 
 struct SettingsView: View {
     @EnvironmentObject private var updater: Updater
+    @EnvironmentObject private var fleet: Fleet
     @AppStorage(PanelSettings.tokenKey) private var token = ""
     @AppStorage(PanelSettings.hostsKey) private var hosts = ""
     @AppStorage(PanelSettings.intervalKey) private var interval = 3.0
@@ -409,12 +410,16 @@ struct SettingsView: View {
                         ProgressView().controlSize(.small)
                     }
                 }
+                Button("Atualizar todos os Macs") {
+                    Task { await updater.updateAll(fleet: fleet) }
+                }
+                .disabled(updater.checking || updater.state == .updating)
                 if let message = updater.checkMessage {
                     Label(message, systemImage: message.hasPrefix("Você já está") ? "checkmark.circle.fill" : "info.circle")
                         .font(.callout)
                         .foregroundStyle(message.hasPrefix("Você já está") ? Color.green : Color.primary)
                 }
-                Text("Ao abrir, o painel confere o GitHub e, se houver versão nova, se atualiza e reabre sozinho.")
+                Text("O painel confere o GitHub ao abrir e a cada 30 minutos e, se houver versão nova, se atualiza e reabre sozinho. \"Atualizar todos os Macs\" pede o mesmo aos outros Macs ligados.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } header: {
@@ -431,6 +436,7 @@ struct SettingsView: View {
 
 struct MenuBarContent: View {
     @EnvironmentObject private var fleet: Fleet
+    @EnvironmentObject private var updater: Updater
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -448,6 +454,9 @@ struct MenuBarContent: View {
         Button("Abrir o painel") {
             openWindow(id: "principal")
             NSApp.activate(ignoringOtherApps: true)
+        }
+        Button("Atualizar todos os Macs") {
+            Task { await updater.updateAll(fleet: fleet) }
         }
         SettingsLink { Text("Ajustes…") }
         Divider()

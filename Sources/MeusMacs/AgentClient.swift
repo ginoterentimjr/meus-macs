@@ -103,6 +103,10 @@ struct AgentClient: Sendable {
         try await request(endpoint, path: "/screen.jpg?w=\(width)")
     }
 
+    func requestUpdate(_ endpoint: AgentEndpoint) async throws {
+        _ = try await request(endpoint, path: "/update", method: "POST")
+    }
+
     func restart(_ endpoint: AgentEndpoint) async throws {
         _ = try await request(endpoint, path: "/restart", method: "POST")
     }

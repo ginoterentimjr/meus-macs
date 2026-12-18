@@ -130,6 +130,36 @@ final class Fleet: ObservableObject {
         }
     }
 
+    /// Pede a cada outro Mac ligado que se atualize. Devolve um resumo para mostrar.
+    func updateOthers() async -> String {
+        let token = PanelSettings.token
+        let targets = machines.filter { !$0.isSelf && $0.online }.compactMap { m in m.endpoint.map { (m.name, $0) } }
+        guard !token.isEmpty, !targets.isEmpty else { return "Nenhum outro Mac ligado agora." }
+        let client = AgentClient(token: token)
+        var ok: [String] = [], old: [String] = [], failed: [String] = []
+        await withTaskGroup(of: (String, Int).self) { group in
+            for (name, endpoint) in targets {
+                group.addTask {
+                    do { try await client.requestUpdate(endpoint); return (name, 0) }
+                    catch AgentError.server(let code, _) where code == 404 || code == 405 { return (name, 1) }
+                    catch { return (name, 2) }
+                }
+            }
+            for await (name, result) in group {
+                switch result {
+                case 0: ok.append(name)
+                case 1: old.append(name)
+                default: failed.append(name)
+                }
+            }
+        }
+        var parts: [String] = []
+        if !ok.isEmpty { parts.append("Atualizando: \(ok.sorted().joined(separator: ", ")).") }
+        if !old.isEmpty { parts.append("Ainda sem essa função (se atualizam sozinhos ao abrir o painel): \(old.sorted().joined(separator: ", ")).") }
+        if !failed.isEmpty { parts.append("Não responderam: \(failed.sorted().joined(separator: ", ")).") }
+        return parts.joined(separator: " ")
+    }
+
     func forget(_ machine: MachineView) {
         known.removeValue(forKey: machine.id)
         current.removeValue(forKey: machine.id)

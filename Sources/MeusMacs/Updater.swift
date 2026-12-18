@@ -27,14 +27,32 @@ final class Updater: ObservableObject {
         currentCommit.isEmpty ? "desenvolvimento" : String(currentCommit.prefix(7))
     }
 
+    static let externalRequest = Notification.Name("MeusMacsAtualizar")
+
     init() {
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             while !Task.isCancelled {
                 await self?.check()
-                try? await Task.sleep(nanoseconds: 6 * 3600 * 1_000_000_000)
+                try? await Task.sleep(nanoseconds: 30 * 60 * 1_000_000_000)   // a cada 30 minutos
             }
         }
+        // Pedido vindo de outro Mac ("Atualizar todos"), entregue pelo agente via meusmacs://atualizar
+        NotificationCenter.default.addObserver(forName: Self.externalRequest, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in await self?.check(manual: true) }
+        }
+    }
+
+    /// Pede aos outros Macs que se atualizem e confere este também.
+    func updateAll(fleet: Fleet) async {
+        checking = true
+        checkMessage = "Pedindo aos outros Macs que se atualizem…"
+        let summary = await fleet.updateOthers()
+        checking = false
+        checkMessage = summary
+        await check(manual: false)
+        if state == .updating { checkMessage = summary + " Este Mac também está se atualizando." }
+        else if !summary.isEmpty { checkMessage = summary + " Este Mac já está na versão mais nova." }
     }
 
     /// - Parameter manual: true quando a pessoa clicou em "Procurar versão nova agora".

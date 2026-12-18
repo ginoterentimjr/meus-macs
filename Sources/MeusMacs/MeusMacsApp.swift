@@ -1,9 +1,24 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         GT.registerFonts()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Abre sozinho ao iniciar a sessão, para seguir atualizado e no menu.
+        if SMAppService.mainApp.status != .enabled {
+            try? SMAppService.mainApp.register()
+        }
+    }
+
+    /// meusmacs://atualizar, enviado pelo agente quando outro Mac pede "Atualizar todos".
+    func application(_ application: NSApplication, open urls: [URL]) {
+        if urls.contains(where: { $0.scheme == "meusmacs" && $0.host == "atualizar" }) {
+            NotificationCenter.default.post(name: Updater.externalRequest, object: nil)
+        }
     }
 
     /// Fechar a janela não encerra o app: ele continua no menu da barra superior.
@@ -30,6 +45,7 @@ struct MeusMacsApp: App {
         Settings {
             SettingsView()
                 .environmentObject(updater)
+                .environmentObject(fleet)
         }
 
         MenuBarExtra("Meus Macs", systemImage: "display.2") {

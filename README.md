@@ -67,7 +67,9 @@ Se quiser controlar a partir de qualquer um deles, instale sem `--so-agente` (ag
 
 ## Atualizar
 
-Em cada Mac:
+O painel se atualiza sozinho: confere o GitHub ao abrir e a cada 30 minutos, e abre sozinho ao iniciar a sessão. **Ajustes › Atualizar todos os Macs** (ou o menu na barra) pede a mesma atualização aos outros Macs ligados.
+
+À mão, em cada Mac:
 
 ```bash
 cd meus-macs && git pull && ./scripts/instalar.sh --so-agente     # ou sem --so-agente no Mac principal
@@ -108,4 +110,4 @@ Sources/MeusMacs         painel em SwiftUI: descoberta, cartões, menu na barra,
 scripts/                 compilar, instalar e desinstalar
 ```
 
-API do agente (porta 47800): `GET /ping`, `GET /status`, `GET /screen.jpg?w=720`, `POST /restart` — as três últimas com `Authorization: Bearer <token>`.
+API do agente (porta 47800): `GET /ping`, `GET /status`, `GET /screen.jpg?w=720`, `POST /restart`, `POST /update`; todas, menos `/ping`, com `Authorization: Bearer <token>`.
