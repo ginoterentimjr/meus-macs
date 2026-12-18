@@ -1,0 +1,32 @@
+import AppKit
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Fechar a janela não encerra o app: ele continua no menu da barra superior.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+}
+
+@main
+struct MeusMacsApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var fleet = Fleet()
+
+    var body: some Scene {
+        Window("Meus Macs", id: "principal") {
+            ContentView()
+                .environmentObject(fleet)
+        }
+        .defaultSize(width: 1100, height: 720)
+
+        Settings {
+            SettingsView()
+        }
+
+        MenuBarExtra("Meus Macs", systemImage: "display.2") {
+            MenuBarContent()
+                .environmentObject(fleet)
+        }
+    }
+}
