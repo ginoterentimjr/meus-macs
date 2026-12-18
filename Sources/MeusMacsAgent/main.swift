@@ -37,7 +37,7 @@ let grabber = ScreenGrabber()
 // Permissão de Gravação de Tela: pede uma vez. Quando o usuário liberar, o agente reinicia sozinho
 // (o macOS só aplica a permissão a um processo novo).
 var permissionTimer: DispatchSourceTimer?
-let hadPermissionAtStart = CGPreflightScreenCaptureAccess()
+let hadPermissionAtStart = screenCaptureAllowed()
 if !hadPermissionAtStart {
     agentLog("Sem permissão de Gravação de Tela. Pedindo ao macOS…")
     prepareScreenCapturePermission()
@@ -45,7 +45,7 @@ if !hadPermissionAtStart {
     let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
     timer.schedule(deadline: .now() + 5, repeating: 5)
     timer.setEventHandler {
-        if CGPreflightScreenCaptureAccess() {
+        if screenCaptureAllowed() {
             agentLog("Permissão de Gravação de Tela concedida. Reiniciando.")
             exit(0)
         }

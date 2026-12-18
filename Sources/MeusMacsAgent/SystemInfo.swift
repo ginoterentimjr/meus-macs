@@ -47,7 +47,7 @@ final class SystemInfo {
             screenLocked: Self.isScreenLocked(),
             battery: Self.battery(),
             screenSharingOn: screenSharingOn(),
-            screenCapturePermission: CGPreflightScreenCaptureAccess(),
+            screenCapturePermission: screenCaptureAllowed(),
             tailscaleIPs: Self.tailscaleIPs(),
             agentVersion: MeusMacs.agentVersion
         )
