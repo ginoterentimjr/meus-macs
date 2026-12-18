@@ -385,8 +385,19 @@ struct SettingsView: View {
 
             Section {
                 LabeledContent("Versão instalada", value: updater.shortVersion)
-                Button("Procurar versão nova agora") {
-                    Task { await updater.check() }
+                HStack {
+                    Button("Procurar versão nova agora") {
+                        Task { await updater.check(manual: true) }
+                    }
+                    .disabled(updater.checking || updater.state == .updating)
+                    if updater.checking {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+                if let message = updater.checkMessage {
+                    Label(message, systemImage: message.hasPrefix("Você já está") ? "checkmark.circle.fill" : "info.circle")
+                        .font(.callout)
+                        .foregroundStyle(message.hasPrefix("Você já está") ? Color.green : Color.primary)
                 }
                 Text("Ao abrir, o painel confere o GitHub e, se houver versão nova, se atualiza e reabre sozinho.")
                     .font(.caption)

@@ -13,6 +13,9 @@ final class Updater: ObservableObject {
     }
 
     @Published private(set) var state: State = .idle
+    /// Resposta mostrada em Ajustes depois de "Procurar versão nova agora".
+    @Published private(set) var checkMessage: String?
+    @Published private(set) var checking = false
 
     /// Commit desta versão e pasta do repositório, gravados pelo scripts/compilar.sh.
     let currentCommit = (Bundle.main.object(forInfoDictionaryKey: "MeusMacsCommit") as? String) ?? ""
@@ -34,18 +37,39 @@ final class Updater: ObservableObject {
         }
     }
 
-    func check() async {
-        guard state != .updating, !currentCommit.isEmpty, !repoPath.isEmpty,
-              FileManager.default.fileExists(atPath: repoPath + "/.git") else { return }
+    /// - Parameter manual: true quando a pessoa clicou em "Procurar versão nova agora".
+    func check(manual: Bool = false) async {
+        guard state != .updating else { return }
+        guard !currentCommit.isEmpty, !repoPath.isEmpty,
+              FileManager.default.fileExists(atPath: repoPath + "/.git") else {
+            if manual { checkMessage = "Esta cópia não foi instalada pelo scripts/instalar.sh, então não se atualiza sozinha." }
+            return
+        }
+        if manual {
+            checking = true
+            checkMessage = "Consultando o GitHub…"
+        }
+        defer { if manual { checking = false } }
 
         var request = URLRequest(url: Self.latestURL)
         request.setValue("application/vnd.github.sha", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 10
         guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+              (response as? HTTPURLResponse)?.statusCode == 200 else {
+            if manual { checkMessage = "Não consegui consultar o GitHub agora. Confira a internet e tente de novo." }
+            return
+        }
 
         let latest = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard latest.count >= 7, latest != currentCommit else { return }
+        guard latest.count >= 7 else {
+            if manual { checkMessage = "O GitHub respondeu algo inesperado. Tente de novo em instantes." }
+            return
+        }
+        guard latest != currentCommit else {
+            if manual { checkMessage = "Você já está na versão mais nova (\(shortVersion))." }
+            return
+        }
+        if manual { checkMessage = "Versão nova encontrada (\(latest.prefix(7))). Instalando…" }
         startUpdate()
     }
 
