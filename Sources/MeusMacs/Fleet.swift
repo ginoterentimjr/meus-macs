@@ -85,6 +85,8 @@ final class Fleet: ObservableObject {
     private var browser: NWBrowser?
     private var loop: Task<Void, Never>?
     private var refreshing = false
+    private var tailnetAddresses: [String] = []
+    private var tailnetFetchedAt: Date?
 
     private static let knownKey = "macsConhecidos"
 
@@ -163,6 +165,12 @@ final class Fleet: ObservableObject {
             return
         }
         let client = AgentClient(token: token)
+
+        // Macs da rede Tailscale: consulta a cada 30 s.
+        if tailnetFetchedAt.map({ Date().timeIntervalSince($0) > 30 }) ?? true {
+            tailnetFetchedAt = Date()
+            tailnetAddresses = await TailscalePeers.onlineMacAddresses()
+        }
         let endpoints = candidateEndpoints()
 
         // 1) Status de todos os caminhos, em paralelo.
@@ -256,6 +264,12 @@ final class Fleet: ObservableObject {
             for ip in machine.tailscaleIPs {
                 all.append(AgentEndpoint(host: ip, port: MeusMacs.defaultPort, route: .tailscale))
             }
+        }
+
+        // Macs que o próprio Tailscale diz estarem ligados na sua rede.
+        let reachedLocally = Set(known.values.filter { current[$0.id]?.endpoint.route == .local }.flatMap(\.tailscaleIPs))
+        for ip in tailnetAddresses where !reachedLocally.contains(ip) {
+            all.append(AgentEndpoint(host: ip, port: MeusMacs.defaultPort, route: .tailscale))
         }
 
         var byHost: [String: AgentEndpoint] = [:]
