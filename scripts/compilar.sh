@@ -34,14 +34,30 @@ make_icns() {
 make_icns Resources/AppIcon.png build/AppIcon.icns
 make_icns Resources/AgentIcon.png build/AgentIcon.icns
 
-# Assinatura: usa um certificado de desenvolvedor se houver (a permissão de Gravação de Tela
-# sobrevive às atualizações); senão, assinatura local ("ad-hoc").
+# Assinatura: certificado de desenvolvedor, se houver; senão, o certificado fixo
+# deste Mac (scripts/assinatura.sh). Só em último caso, a assinatura local "ad-hoc",
+# que muda a cada compilação e faz o macOS pedir de novo a Gravação de Tela.
+SIGN_KEYCHAIN=""
 if [ -z "${SIGN_IDENTITY:-}" ]; then
   SIGN_IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null \
     | grep -E '"(Apple Development|Developer ID Application)' | head -1 \
     | sed -E 's/^[^"]*"([^"]+)".*$/\1/' || true)
 fi
+if [ -z "${SIGN_IDENTITY:-}" ]; then
+  SIGN_IDENTITY=$(./scripts/assinatura.sh 2>/dev/null || true)
+  [ -n "$SIGN_IDENTITY" ] && SIGN_KEYCHAIN="$HOME/Library/Application Support/MeusMacs/assinatura.keychain-db"
+fi
 SIGN_IDENTITY=${SIGN_IDENTITY:--}
+
+sign() {
+  if [ -n "$SIGN_KEYCHAIN" ]; then
+    codesign --force --keychain "$SIGN_KEYCHAIN" --sign "$SIGN_IDENTITY" --timestamp=none "$1" >/dev/null 2>&1 && return 0
+  else
+    codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$1" >/dev/null 2>&1 && return 0
+  fi
+  echo "  (não foi possível usar o certificado; assinatura local)"
+  codesign --force --sign - "$1" >/dev/null
+}
 
 make_app() {
   local exe=$1 app=$2 plist=$3
@@ -65,8 +81,14 @@ make_app() {
   else
     cp build/AgentIcon.icns "$out/Contents/Resources/AppIcon.icns"
   fi
-  codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$out" >/dev/null 2>&1 \
-    || codesign --force --sign - "$out" >/dev/null
+  if [ "$exe" = MeusMacsAgent ]; then
+    # Impressão digital do agente (código, Info.plist, ícone e certificado), gravada
+    # antes de assinar: o instalador só troca o agente quando ela muda.
+    { shasum -a 256 "$out/Contents/MacOS/$exe" "$out/Contents/Info.plist" \
+        "$out/Contents/Resources/AppIcon.icns" | awk '{print $1}'; echo "$SIGN_IDENTITY"; } \
+      | shasum -a 256 | awk '{print $1}' > build/MeusMacsAgent.hash
+  fi
+  sign "$out"
   echo "  ✓ $out"
 }
 
@@ -74,6 +96,8 @@ make_app MeusMacs "Meus Macs" Resources/MeusMacs-Info.plist
 make_app MeusMacsAgent MeusMacsAgent Resources/MeusMacsAgent-Info.plist
 if [ "$SIGN_IDENTITY" = "-" ]; then
   echo "  (assinatura local; ao atualizar o agente, pode ser preciso religar a Gravação de Tela)"
+elif [ -n "$SIGN_KEYCHAIN" ]; then
+  echo "  (assinado com o certificado fixo deste Mac)"
 else
   echo "  (assinado com: $SIGN_IDENTITY)"
 fi

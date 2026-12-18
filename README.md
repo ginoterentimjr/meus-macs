@@ -75,7 +75,7 @@ O painel se atualiza sozinho: confere o GitHub ao abrir e a cada 30 minutos, e a
 cd meus-macs && git pull && ./scripts/instalar.sh --so-agente     # ou sem --so-agente no Mac principal
 ```
 
-O token é mantido. Com assinatura local (sem certificado de desenvolvedor), o macOS pode pedir de novo a Gravação de Tela depois de atualizar o agente.
+O token é mantido. Cada Mac assina o Meus Macs com um certificado próprio e fixo, criado na primeira instalação (`scripts/assinatura.sh`, num chaveiro só do app em `~/Library/Application Support/MeusMacs`). Com a assinatura sempre igual, a permissão de Gravação de Tela sobrevive às atualizações; o agente só é trocado quando o código dele muda.
 
 ## Segurança
 
