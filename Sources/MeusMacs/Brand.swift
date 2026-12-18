@@ -164,6 +164,8 @@ struct BrandPrimaryButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(GT.font(13, .medium))
+            .lineLimit(1)
+            .fixedSize()          // o rótulo nunca quebra ("Controlar" inteiro)
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
             .padding(.vertical, 6)

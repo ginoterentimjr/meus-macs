@@ -125,11 +125,15 @@ struct MachineCard: View {
                     Label(endpoint.route.label, systemImage: endpoint.route.symbol)
                         .font(GT.font(11))
                         .foregroundStyle(GT.body)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
                 Text(activity)
                     .font(GT.font(11))
                     .foregroundStyle(GT.muted)
                     .lineLimit(1)
+                    .truncationMode(.tail)
+                    .layoutPriority(-1)   // cede espaço ao botão
                 Spacer()
                 if machine.isSelf {
                     Text("ESTE MAC")
@@ -144,6 +148,7 @@ struct MachineCard: View {
                     }
                     .buttonStyle(BrandPrimaryButton())
                     .disabled(!machine.online)
+                    .layoutPriority(1)
                 }
             }
 
