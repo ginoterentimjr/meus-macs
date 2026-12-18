@@ -252,7 +252,7 @@ struct MachineCard: View {
     private var placeholderText: String {
         if !machine.online { return "Desligado, dormindo ou fora de alcance" }
         if machine.status?.screenCapturePermission == false {
-            return "Falta liberar Gravação de Tela para o MeusMacsAgent neste Mac"
+            return "Sem permissão de Gravação de Tela neste Mac. Em Ajustes do Sistema › Privacidade e Segurança › Gravação de Tela, desligue e ligue o MeusMacsAgent."
         }
         if !PanelSettings.thumbnails { return "Miniaturas desligadas" }
         if let error = machine.thumbnailError { return error }

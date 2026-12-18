@@ -9,6 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MODE=tudo
+AGENT_UNCHANGED=0
 TOKEN=""
 ALLOW_LAN=true
 LABEL=com.ginoterentim.meusmacs.agent
@@ -49,6 +50,19 @@ if [ "$MODE" != painel ]; then
   chmod 600 "$CONFIG"
 
   PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+  AGENT_APP="$SUPPORT/MeusMacsAgent.app"
+  # Agente igual ao instalado e já rodando: não mexe. Reinstalar um agente igual é
+  # inofensivo, mas um agente diferente faz o macOS pedir de novo a Gravação de Tela.
+  if [ -f "$PLIST" ] && [ -d "$AGENT_APP" ] && diff -rq build/MeusMacsAgent.app "$AGENT_APP" >/dev/null 2>&1 \
+     && launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
+    echo "  ✓ Agente já estava atualizado (não foi preciso mexer)"
+    AGENT_UNCHANGED=1
+  else
+    AGENT_UNCHANGED=0
+  fi
+fi
+
+if [ "$MODE" != painel ] && [ "$AGENT_UNCHANGED" = 0 ]; then
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
   # Espera o agente antigo terminar de sair antes de ligar o novo.
   for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -56,7 +70,6 @@ if [ "$MODE" != painel ]; then
     sleep 0.5
   done
   # O agente fica fora de Aplicativos: roda sozinho, não precisa de ícone.
-  AGENT_APP="$SUPPORT/MeusMacsAgent.app"
   rm -rf "/Applications/MeusMacsAgent.app" "$HOME/Applications/MeusMacsAgent.app" "$AGENT_APP"
   ditto build/MeusMacsAgent.app "$AGENT_APP"
   mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
