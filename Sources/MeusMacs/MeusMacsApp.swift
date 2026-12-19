@@ -65,12 +65,12 @@ final class DockAction: NSObject {
         let action = DockAction(run)
         if retained.count > 200 { retained.removeFirst(100) }
         retained.append(action)
-        let item = NSMenuItem(title: title, action: #selector(perform), keyEquivalent: "")
+        let item = NSMenuItem(title: title, action: #selector(executar), keyEquivalent: "")
         item.target = action
         return item
     }
 
-    @objc private func perform() { run() }
+    @objc private func executar() { run() }
 }
 
 @main
