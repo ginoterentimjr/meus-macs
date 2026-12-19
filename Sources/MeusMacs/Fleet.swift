@@ -173,6 +173,17 @@ final class Fleet: ObservableObject {
         let trusted = RemoteWindows.trusted
         if trusted != windowsPermission { windowsPermission = trusted }
         let windows = RemoteWindows.list()
+        // Uma conexão foi fechada com o Compartilhamento de Tela na frente: recolhe a lista
+        // "Todas as Conexões" e, se não sobrou nenhuma, volta para o painel.
+        let closed = windowOwner.contains { entry in !windows.contains(where: { $0.same(as: entry.window) }) }
+        if closed, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == RemoteWindows.bundleID {
+            let remaining = windows.count
+            RemoteWindows.tidyAfterClose(remaining: remaining)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                RemoteWindows.tidyAfterClose(remaining: RemoteWindows.list().count)
+            }
+            if remaining == 0 { NSApp.activate(ignoringOtherApps: true) }
+        }
         // Esquece as janelas que fecharam e atualiza título e estado das que continuam.
         windowOwner = windowOwner.compactMap { entry in
             windows.first(where: { $0.same(as: entry.window) }).map { (window: $0, id: entry.id) }

@@ -41,7 +41,7 @@ enum RemoteWindows {
                 guard let title = string(window, "AXTitle"), !title.isEmpty else { continue }
                 // Só janelas comuns: ignora painéis, folhas e a janela principal do app (lista de conexões).
                 if let subrole = string(window, "AXSubrole"), subrole != "AXStandardWindow" { continue }
-                if title == appName || title == "Screen Sharing" || title == "Compartilhamento de Tela" { continue }
+                if isConnectionsList(title, appName: appName) { continue }
                 result.append(RemoteWindow(element: window, pid: app.processIdentifier,
                                            title: title, minimized: bool(window, "AXMinimized") ?? false))
             }
@@ -62,6 +62,34 @@ enum RemoteWindows {
         AXUIElementSetAttributeValue(window.element, "AXMain" as CFString, kCFBooleanTrue)
         NSRunningApplication(processIdentifier: window.pid)?.activate()
         return true
+    }
+
+    /// A lista de conexões do próprio app (não é a janela de um Mac).
+    static func isConnectionsList(_ title: String, appName: String) -> Bool {
+        let t = title.lowercased()
+        return title == appName || title == "Screen Sharing" || title == "Compartilhamento de Tela"
+            || t.contains("todas as conex") || t.contains("all connections")
+    }
+
+    /// Depois que uma conexão é fechada, o Compartilhamento de Tela mostra a lista
+    /// "Todas as Conexões". Recolhe essa lista; sem nenhuma conexão restante, esconde o app.
+    static func tidyAfterClose(remaining: Int) {
+        guard trusted else { return }
+        for app in NSRunningApplication.runningApplications(withBundleIdentifier: bundleID) {
+            if remaining == 0 {
+                app.hide()
+                continue
+            }
+            let appName = app.localizedName ?? ""
+            for window in windows(of: app) {
+                guard let title = string(window, "AXTitle"), isConnectionsList(title, appName: appName) else { continue }
+                var button: CFTypeRef?
+                if AXUIElementCopyAttributeValue(window, "AXCloseButton" as CFString, &button) == .success,
+                   let button, CFGetTypeID(button) == AXUIElementGetTypeID() {
+                    AXUIElementPerformAction(button as! AXUIElement, "AXPress" as CFString)
+                }
+            }
+        }
     }
 
     // MARK: - Acessibilidade
