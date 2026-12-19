@@ -2,6 +2,7 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         GT.registerFonts()
@@ -21,10 +22,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Menu do ícone no Dock (botão direito): os Macs, com as janelas abertas primeiro.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        guard let fleet = Fleet.shared else { return nil }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let others = fleet.machines.filter { !$0.isSelf }
+        let open = others.filter { !(fleet.openWindows[$0.id] ?? []).isEmpty }
+        let rest = others.filter { (fleet.openWindows[$0.id] ?? []).isEmpty }
+        if !open.isEmpty {
+            let header = NSMenuItem(title: "Janelas abertas", action: nil, keyEquivalent: "")
+            header.isEnabled = false
+            menu.addItem(header)
+            for machine in open {
+                menu.addItem(DockAction.item(title: "▣ " + machine.name) { fleet.bringToFront(machine) })
+            }
+            menu.addItem(.separator())
+        }
+        for machine in rest {
+            let item = DockAction.item(title: (machine.online ? "● " : "○ ") + machine.name) { fleet.control(machine) }
+            item.isEnabled = machine.online
+            menu.addItem(item)
+        }
+        return menu
+    }
+
     /// Fechar a janela não encerra o app: ele continua no menu da barra superior.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
+}
+
+/// Item de menu que chama um bloco (o menu do Dock não usa SwiftUI).
+@MainActor
+final class DockAction: NSObject {
+    private static var retained: [DockAction] = []
+    private let run: () -> Void
+
+    private init(_ run: @escaping () -> Void) { self.run = run }
+
+    static func item(title: String, _ run: @escaping () -> Void) -> NSMenuItem {
+        let action = DockAction(run)
+        if retained.count > 200 { retained.removeFirst(100) }
+        retained.append(action)
+        let item = NSMenuItem(title: title, action: #selector(perform), keyEquivalent: "")
+        item.target = action
+        return item
+    }
+
+    @objc private func perform() { run() }
 }
 
 @main

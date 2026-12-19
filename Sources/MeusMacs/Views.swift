@@ -35,6 +35,21 @@ struct ContentView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         Eyebrow(text: "01 · Seus Macs")
+                        if !fleet.windowsPermission {
+                            HStack(spacing: 10) {
+                                Label("Para marcar em verde os Macs com janela aberta e trazê-las de volta, permita o Meus Macs em Acessibilidade.",
+                                      systemImage: "macwindow.badge.plus")
+                                    .font(GT.font(12, .medium))
+                                    .foregroundStyle(GT.body)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 8)
+                                Button("Permitir") { fleet.requestWindowsPermission() }
+                                    .buttonStyle(BrandPrimaryButton())
+                            }
+                            .padding(12)
+                            .background(GT.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(GT.rule))
+                        }
                         ForEach(fleet.problems, id: \.self) { problem in
                             Label(problem, systemImage: "exclamationmark.triangle.fill")
                                 .foregroundStyle(GT.terra)
@@ -92,6 +107,10 @@ struct MachineCard: View {
     @EnvironmentObject private var fleet: Fleet
     let machine: MachineView
 
+    /// Janelas do Compartilhamento de Tela abertas para este Mac.
+    private var windows: [RemoteWindow] { fleet.openWindows[machine.id] ?? [] }
+    private var hasWindow: Bool { !windows.isEmpty && !machine.isSelf }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             screen
@@ -140,6 +159,15 @@ struct MachineCard: View {
                         .font(GT.font(10, .bold))
                         .tracking(1.5)
                         .foregroundStyle(GT.orange)
+                } else if hasWindow {
+                    Button {
+                        fleet.bringToFront(machine)
+                    } label: {
+                        Label("Trazer de volta", systemImage: "macwindow.on.rectangle")
+                    }
+                    .buttonStyle(BrandOpenButton())
+                    .help("Traz para a frente a janela já aberta deste Mac, mesmo minimizada")
+                    .layoutPriority(1)
                 } else {
                     Button {
                         fleet.control(machine)
@@ -150,6 +178,13 @@ struct MachineCard: View {
                     .disabled(!machine.online)
                     .layoutPriority(1)
                 }
+            }
+
+            if hasWindow {
+                Label(windowText, systemImage: "macwindow")
+                    .font(GT.font(11, .medium))
+                    .foregroundStyle(GT.green)
+                    .lineLimit(1)
             }
 
             if let status = machine.status, !status.screenSharingOn, !machine.isSelf {
@@ -165,14 +200,14 @@ struct MachineCard: View {
         .background(
             // cartão claro com o filete no tom no alto
             ZStack(alignment: .top) {
-                GT.card
-                (machine.online ? GT.orange : GT.rule).frame(height: 4)
+                hasWindow ? GT.greenSoft : GT.card
+                (hasWindow ? GT.green : machine.online ? GT.orange : GT.rule).frame(height: 4)
             }
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(GT.rule)
+                .strokeBorder(hasWindow ? GT.green : GT.rule, lineWidth: hasWindow ? 2 : 1)
         )
         .opacity(machine.online ? 1 : 0.65)
         .contextMenu { menu }
@@ -208,13 +243,20 @@ struct MachineCard: View {
         }
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { fleet.control(machine) }
-        .help(machine.isSelf ? "Este é o Mac em que o painel está aberto" : "Clique duas vezes para controlar")
+        .help(machine.isSelf ? "Este é o Mac em que o painel está aberto"
+              : hasWindow ? "Clique duas vezes para trazer a janela de volta" : "Clique duas vezes para controlar")
     }
 
     @ViewBuilder private var menu: some View {
         if !machine.isSelf {
-            Button("Controlar") { fleet.control(machine) }
-                .disabled(!machine.online)
+            if hasWindow {
+                Button("Trazer a janela de volta") { fleet.bringToFront(machine) }
+                Button("Abrir outra janela") { fleet.controlInNewWindow(machine) }
+                    .disabled(!machine.online)
+            } else {
+                Button("Controlar") { fleet.control(machine) }
+                    .disabled(!machine.online)
+            }
             if !machine.online {
                 Button("Tentar conectar mesmo assim") { fleet.control(machine) }
             }
@@ -226,6 +268,12 @@ struct MachineCard: View {
             Divider()
             Button("Esquecer este Mac", role: .destructive) { fleet.forget(machine) }
         }
+    }
+
+    private var windowText: String {
+        let minimized = windows.filter(\.minimized).count
+        if windows.count > 1 { return "\(windows.count) janelas abertas" + (minimized > 0 ? " (\(minimized) minimizada\(minimized > 1 ? "s" : ""))" : "") }
+        return minimized > 0 ? "Janela aberta, minimizada" : "Janela aberta"
     }
 
     private var subtitle: String {
@@ -445,10 +493,11 @@ struct MenuBarContent: View {
             Text("Nenhum outro Mac encontrado")
         }
         ForEach(others) { machine in
-            Button((machine.online ? "● " : "○ ") + machine.name) {
+            let open = !(fleet.openWindows[machine.id] ?? []).isEmpty
+            Button((open ? "▣ " : machine.online ? "● " : "○ ") + machine.name + (open ? " · janela aberta" : "")) {
                 fleet.control(machine)
             }
-            .disabled(!machine.online)
+            .disabled(!machine.online && !open)
         }
         Divider()
         Button("Abrir o painel") {

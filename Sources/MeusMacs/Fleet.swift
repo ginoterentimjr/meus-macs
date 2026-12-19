@@ -74,6 +74,10 @@ final class Fleet: ObservableObject {
     @Published private(set) var problems: [String] = []
     @Published private(set) var lastRefresh: Date?
     @Published private(set) var hasToken = !PanelSettings.token.isEmpty
+    /// Janela aberta do Compartilhamento de Tela de cada Mac (chave: id do Mac).
+    @Published private(set) var openWindows: [String: [RemoteWindow]] = [:]
+    /// O painel tem permissão de Acessibilidade para ver e trazer as janelas para a frente.
+    @Published private(set) var windowsPermission = RemoteWindows.trusted
 
     let selfID = hardwareUUID()
 
@@ -87,14 +91,23 @@ final class Fleet: ObservableObject {
     private var refreshing = false
     private var tailnetAddresses: [String] = []
     private var tailnetFetchedAt: Date?
+    private var windowOwner: [(window: RemoteWindow, id: String)] = []   // janela → id do Mac
+    private var pendingOpen: [(id: String, at: Date, before: [RemoteWindow])] = []
+    private var windowLoop: Task<Void, Never>?
+    private var askedPermission = false
 
     private static let knownKey = "macsConhecidos"
 
+    /// O painel em uso, para o menu do Dock.
+    static weak var shared: Fleet?
+
     init() {
+        Fleet.shared = self
         loadKnown()
         publish()
         startBrowsing()
         startLoop()
+        startWindowWatch()
     }
 
     var summary: String {
@@ -107,11 +120,97 @@ final class Fleet: ObservableObject {
     // MARK: - Ações
 
     /// Abre o Compartilhamento de Tela do macOS apontando para o Mac.
+    /// Se já houver uma janela aberta para ele (mesmo minimizada), só a traz para a frente.
     func control(_ machine: MachineView) {
-        guard !machine.isSelf, let host = machine.endpoint?.urlHost ?? machine.fallbackHost else { return }
+        guard !machine.isSelf else { return }
+        if bringToFront(machine) { return }
+        guard let host = machine.endpoint?.urlHost ?? machine.fallbackHost else { return }
+        if !RemoteWindows.trusted && !askedPermission {
+            askedPermission = true
+            RemoteWindows.requestTrust()
+        }
+        // Guarda quais janelas já existiam: a próxima que aparecer é a deste Mac.
+        pendingOpen.removeAll { $0.id == machine.id }
+        pendingOpen.append((id: machine.id, at: Date(), before: RemoteWindows.list()))
         if let url = URL(string: "vnc://\(host)") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    /// Traz para a frente a janela já aberta desse Mac. Devolve false se não houver.
+    @discardableResult
+    func bringToFront(_ machine: MachineView) -> Bool {
+        refreshWindows()
+        guard let window = openWindows[machine.id]?.first else { return false }
+        return RemoteWindows.bringToFront(window)
+    }
+
+    /// Abre uma conexão nova mesmo que já exista uma janela para esse Mac.
+    func controlInNewWindow(_ machine: MachineView) {
+        guard !machine.isSelf, let host = machine.endpoint?.urlHost ?? machine.fallbackHost else { return }
+        pendingOpen.removeAll { $0.id == machine.id }
+        pendingOpen.append((id: machine.id, at: Date(), before: RemoteWindows.list()))
+        if let url = URL(string: "vnc://\(host)") { NSWorkspace.shared.open(url) }
+    }
+
+    func requestWindowsPermission() {
+        RemoteWindows.requestTrust()
+        RemoteWindows.openAccessibilitySettings()
+    }
+
+    // MARK: - Janelas abertas do Compartilhamento de Tela
+
+    private func startWindowWatch() {
+        windowLoop = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.refreshWindows()
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+        }
+    }
+
+    func refreshWindows() {
+        let trusted = RemoteWindows.trusted
+        if trusted != windowsPermission { windowsPermission = trusted }
+        let windows = RemoteWindows.list()
+        // Esquece as janelas que fecharam e atualiza título e estado das que continuam.
+        windowOwner = windowOwner.compactMap { entry in
+            windows.first(where: { $0.same(as: entry.window) }).map { (window: $0, id: entry.id) }
+        }
+        pendingOpen.removeAll { Date().timeIntervalSince($0.at) > 60 }
+        for window in windows where !windowOwner.contains(where: { $0.window.same(as: window) }) {
+            // Janela nova logo depois de "Controlar": é do Mac pedido.
+            if let index = pendingOpen.lastIndex(where: { p in !p.before.contains(where: { $0.same(as: window) }) }) {
+                windowOwner.append((window: window, id: pendingOpen[index].id))
+            } else if let id = machineMatching(title: window.title) {
+                // Janela aberta por fora do painel: reconhece pelo nome ou pelo endereço no título.
+                windowOwner.append((window: window, id: id))
+            }
+        }
+        var result: [String: [RemoteWindow]] = [:]
+        for entry in windowOwner { result[entry.id, default: []].append(entry.window) }
+        let changed = result.count != openWindows.count || result.contains { id, list in
+            guard let old = openWindows[id], old.count == list.count else { return true }
+            return zip(old, list).contains { !$0.same(as: $1) || $0.title != $1.title || $0.minimized != $1.minimized }
+        }
+        if changed { openWindows = result }
+    }
+
+    private func machineMatching(title: String) -> String? {
+        let text = RemoteWindows.normalized(title)
+        guard !text.isEmpty else { return nil }
+        for machine in machines where !machine.isSelf {
+            var keys = [machine.name]
+            if let host = machine.endpoint?.host ?? machine.fallbackHost {
+                keys.append(host)
+                keys.append(String(host.split(separator: ".").first ?? ""))
+            }
+            for key in keys {
+                let value = RemoteWindows.normalized(key)
+                if value.count >= 3, text.contains(value) || value.contains(text) { return machine.id }
+            }
+        }
+        return nil
     }
 
     func copyAddress(_ machine: MachineView) {

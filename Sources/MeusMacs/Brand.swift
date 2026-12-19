@@ -7,6 +7,9 @@ enum GT {
     static let orange = Color(hex: 0xE5662C)      // acento: fechamento de título, ação, destaque
     static let gold = Color(hex: 0xC9A24D)        // só grafismo
     static let terra = Color(hex: 0xB04A1C)
+    static let green = Color(hex: 0x2E8B57)       // Mac com janela aberta
+    static let greenDark = Color(hex: 0x1F6B41)
+    static let greenSoft = Color(hex: 0xE3F1E8)
     static let paper = Color(hex: 0xF6F2EC)       // fundo claro
     static let card = Color(hex: 0xFAF7F1)
     static let ink = Color(hex: 0x2A211C)         // títulos
@@ -172,6 +175,21 @@ struct BrandPrimaryButton: ButtonStyle {
             .background(
                 Capsule().fill(isEnabled ? (configuration.isPressed ? GT.terra : GT.orange) : GT.muted.opacity(0.45))
             )
+            .contentShape(Capsule())
+    }
+}
+
+/// Botão verde: trazer de volta a janela já aberta de um Mac.
+struct BrandOpenButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(GT.font(13, .medium))
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(configuration.isPressed ? GT.greenDark : GT.green))
             .contentShape(Capsule())
     }
 }
