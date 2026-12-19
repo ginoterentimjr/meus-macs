@@ -62,6 +62,8 @@ Se quiser controlar a partir de qualquer um deles, instale sem `--so-agente` (ag
 
 - Cartão verde **Ligado**: dá para controlar. **Bloqueado**: o Mac está ligado com a tela bloqueada; ao controlar, o macOS pede a senha do usuário daquele Mac.
 - Cartão cinza: desligado, dormindo ou fora de alcance. Fica a última imagem e quando foi visto.
+- Cartão verde **Janela aberta**: já existe uma janela do Compartilhamento de Tela para esse Mac (mesmo minimizada). **Trazer de volta** (ou dois cliques na miniatura) a traz para a frente, sem conectar de novo. Pede uma vez a permissão de **Acessibilidade** para o Meus Macs (Ajustes do Sistema › Privacidade e Segurança › Acessibilidade); sem ela, tudo funciona como antes.
+- Várias janelas ao mesmo tempo: botão direito no ícone do Meus Macs no Dock (ou o menu na barra) lista as janelas abertas e os outros Macs.
 - Botão direito no cartão: copiar endereço, reiniciar o agente, tentar conectar mesmo assim, esquecer o Mac.
 - **Ajustes** (⌘,): token, endereços extras (nomes do Tailscale, ex.: `imac`), intervalo de atualização e miniaturas.
 
