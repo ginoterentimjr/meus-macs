@@ -38,8 +38,10 @@ jobs:
           sleep 6
           nc -z 127.0.0.1 5900 && echo "5900 aberta" || echo "5900 fechada"
           npm init -y >/dev/null; npm i playwright >/dev/null 2>&1; npx playwright install chromium >/dev/null 2>&1
-          cp Testes/celular.mjs . ; node celular.mjs; R=$?
-          cat agente.log; exit $R
+          cp Testes/diag.mjs . ; node diag.mjs || true
+          sw_vers; pmset -g | head; 
+          echo "=== registro"; log show --last 4m --style compact --predicate 'process CONTAINS "screensharing" OR process CONTAINS "ScreensharingAgent" OR process == "ARDAgent"' 2>/dev/null | grep -v -i "xpc\|activat\|preferences" | cut -c1-260 | tail -90
+          echo "=== tcc"; log show --last 4m --style compact --predicate 'process == "tccd" AND eventMessage CONTAINS[c] "screensharing"' 2>/dev/null | cut -c1-300 | tail -15
       - uses: actions/upload-artifact@v4
         if: always()
         with:
