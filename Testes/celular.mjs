@@ -77,7 +77,13 @@ if (await pg.locator('.mac .principal').isEnabled()) {
   await entrar(process.env.SENHA);
   const ok = await pg.waitForFunction(() => document.querySelector('#estado-controle').hidden, null, { timeout: 40000 }).then(() => true, () => false);
   prova('controla o Mac com usuário e senha', ok, ok ? '' : await pg.textContent('#estado-controle p'));
-  if (ok) {
+  // Agora a sessão aberta no Mac, com a senha própria do Compartilhamento de Tela.
+  await pg.click('#fechar');
+  await pg.evaluate(async () => { const { default: R } = await import('/novnc.js'); R.prototype._isSupportedSecurityType = (t) => t === 2; });
+  await entrar('prova123');
+  const ok2 = await pg.waitForFunction(() => document.querySelector('#estado-controle').hidden, null, { timeout: 40000 }).then(() => true, () => false);
+  prova('abre a sessão em uso', ok2, ok2 ? '' : await pg.textContent('#estado-controle p'));
+  if (ok2) {
     await pg.waitForTimeout(8000);
     await fluidez('conectado');
     await foto('4-controle');

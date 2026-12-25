@@ -22,19 +22,17 @@ jobs:
         timeout-minutes: 12
         env:
           TOKEN: token-de-teste
-          USUARIO: runner
+          USUARIO: provacelular
           SENHA: Prova-1234
         run: |
           D="$HOME/Library/Application Support/MeusMacs"; mkdir -p "$D"
           echo '{"token":"token-de-teste","port":47800,"allowLAN":false}' > "$D/agent.json"
           echo '{"ligado":true,"endereco":"mac.exemplo.ts.net","aparelhos":[],"macs":[]}' > "$D/celulares.json"
-          # Senha conhecida para o usuário da sessão, com o Compartilhamento de Tela ligado neste Mac descartável.
-          stat -f 'sessão de %Su' /dev/console
-          sudo sysadminctl -addUser provaadmin -password "$SENHA" -admin 2>&1 | tail -1
-          sudo sysadminctl -adminUser provaadmin -adminPassword "$SENHA" -resetPasswordFor runner -newPassword "$SENHA" 2>&1 | tail -2
-          dscl . -authonly runner "$SENHA" && echo "senha definida"
+          # Só neste Mac descartável: um usuário para provar o acesso com senha do Mac, e a senha própria
+          # do Compartilhamento de Tela para provar imagem, toque e teclado na sessão aberta.
+          sudo sysadminctl -addUser "$USUARIO" -password "$SENHA" -admin 2>&1 | tail -1
           open -a TextEdit /etc/hosts || true
-          sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -access -on -privs -all -allowAccessFor -allUsers -restart -agent 2>&1 | tail -3 || true
+          sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -access -on -privs -all -allowAccessFor -allUsers -clientopts -setvnclegacy -vnclegacy yes -setvncpw -vncpw prova123 -restart -agent 2>&1 | tail -3 || true
           swiftc Testes/teclas.swift -o build/teclas && (build/teclas > teclas.log &)
           build/MeusMacsAgent.app/Contents/MacOS/MeusMacsAgent > agente.log 2>&1 &
           sleep 6
