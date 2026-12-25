@@ -22,14 +22,16 @@ jobs:
         timeout-minutes: 12
         env:
           TOKEN: token-de-teste
-          USUARIO: provacelular
+          USUARIO: runner
           SENHA: Prova-1234
         run: |
           D="$HOME/Library/Application Support/MeusMacs"; mkdir -p "$D"
           echo '{"token":"token-de-teste","port":47800,"allowLAN":false}' > "$D/agent.json"
           echo '{"ligado":true,"endereco":"mac.exemplo.ts.net","aparelhos":[],"macs":[]}' > "$D/celulares.json"
-          # Um usuário só para o teste, com o Compartilhamento de Tela ligado neste Mac descartável.
-          sudo sysadminctl -addUser "$USUARIO" -password "$SENHA" -admin 2>&1 | tail -1
+          # Senha conhecida para o usuário da sessão, com o Compartilhamento de Tela ligado neste Mac descartável.
+          stat -f 'sessão de %Su' /dev/console
+          sudo dscl . -passwd /Users/runner "$SENHA" && dscl . -authonly runner "$SENHA" && echo "senha definida"
+          open -a TextEdit /etc/hosts || true
           sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -access -on -privs -all -allowAccessFor -allUsers -restart -agent 2>&1 | tail -3 || true
           swiftc Testes/teclas.swift -o build/teclas && (build/teclas > teclas.log &)
           build/MeusMacsAgent.app/Contents/MacOS/MeusMacsAgent > agente.log 2>&1 &

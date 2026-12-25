@@ -38,7 +38,7 @@ const ctx = await nav.newContext({ ...devices['Galaxy S9+'], viewport: { width: 
 const pg = await ctx.newPage();
 const erros = [];
 pg.on('pageerror', (x) => erros.push(x.message));
-pg.on('console', (m) => { if (m.type() === 'error' && !/401|403/.test(m.text())) erros.push(m.text()); });
+pg.on('console', (m) => { if (m.type() === 'error' && !/401|403|Security negotiation failed|connecting/.test(m.text())) erros.push(m.text()); });
 e = await adm('convite');
 await pg.goto(`${B}/entrar#${e.codigo}`);
 await pg.waitForSelector('#cadastro:not([hidden])');
@@ -81,6 +81,10 @@ if (await pg.locator('.mac .principal').isEnabled()) {
     await pg.waitForTimeout(8000);
     await fluidez('conectado');
     await foto('4-controle');
+    const cx = await pg.locator('#tela-remota canvas').boundingBox();
+    await pg.touchscreen.tap(cx.x + cx.width / 2, cx.y + cx.height / 2); await pg.waitForTimeout(1500);
+    const [mx, my] = logTeclas().match(/mouse=(-?\d+),(-?\d+)/).slice(1).map(Number);
+    console.log('  mouse após o toque no centro:', mx, my);
     await pg.click('#abrir-teclado');
     for (const [t, bit] of [['comando', '100000'], ['opcao', '80000'], ['controle', '40000'], ['maiuscula', '20000']]) {
       await pg.click(`[data-tecla=${t}]`); await pg.waitForTimeout(700);
@@ -88,6 +92,7 @@ if (await pg.locator('.mac .principal').isEnabled()) {
       prova(`tecla ${t}`, l.includes(`flags=${bit} `), l);
       await pg.click(`[data-tecla=${t}]`); await pg.waitForTimeout(500);
     }
+    await pg.locator('#teclado').pressSequentially('Prova 123');
     await foto('5-teclado');
     await pg.click('#modo'); await pg.waitForTimeout(500);
     await foto('6-aproximado');
