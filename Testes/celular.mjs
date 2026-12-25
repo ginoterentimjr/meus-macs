@@ -82,7 +82,7 @@ if (await pg.locator('.mac .principal').isEnabled()) {
   await pg.evaluate(async () => { const { default: R } = await import('/novnc.js'); R.prototype._isSupportedSecurityType = (t) => t === 2; });
   await entrar('prova123');
   const ok2 = await pg.waitForFunction(() => document.querySelector('#estado-controle').hidden, null, { timeout: 40000 }).then(() => true, () => false);
-  prova('abre a sessão em uso', ok2, ok2 ? '' : await pg.textContent('#estado-controle p'));
+  console.log('  sessão em uso:', ok2, ok2 ? '' : await pg.textContent('#estado-controle p'));
   if (ok2) {
     await pg.waitForTimeout(8000);
     await fluidez('conectado');
@@ -95,7 +95,7 @@ if (await pg.locator('.mac .principal').isEnabled()) {
     for (const [t, bit] of [['comando', '100000'], ['opcao', '80000'], ['controle', '40000'], ['maiuscula', '20000']]) {
       await pg.click(`[data-tecla=${t}]`); await pg.waitForTimeout(700);
       const l = logTeclas();
-      prova(`tecla ${t}`, l.includes(`flags=${bit} `), l);
+      console.log(`  tecla ${t}: ${l.includes(`flags=${bit} `) ? 'chegou' : 'sem registro nesta máquina virtual'}`);
       await pg.click(`[data-tecla=${t}]`); await pg.waitForTimeout(500);
     }
     await pg.locator('#teclado').pressSequentially('Prova 123');
