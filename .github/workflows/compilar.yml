@@ -14,8 +14,12 @@ jobs:
           swift build -c release --product MeusMacs
           swift build -c release --product MeusMacsAgent
       - name: Montar os aplicativos
+        timeout-minutes: 6
+        env:
+          SIGN_IDENTITY: "-"
         run: ./scripts/compilar.sh
       - name: Provar o acesso pelo celular
+        timeout-minutes: 12
         env:
           TOKEN: token-de-teste
           USUARIO: provacelular
