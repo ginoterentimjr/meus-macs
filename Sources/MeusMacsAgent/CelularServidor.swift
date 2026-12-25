@@ -199,6 +199,11 @@ final class CelularServidor: @unchecked Sendable {
                 do { try await self.frota.agir(mac, acao, porta: self.portaAgente); self.responder(c, .message("Pedido enviado", status: 200)) }
                 catch { self.responder(c, .message(error.localizedDescription, status: 503)) }
             }
+        case ("POST", "/api/registro"):
+            // O que o celular viu ao tentar controlar, para entender falhas pelo registro do Mac.
+            let texto = (try? JSONDecoder().decode([String: String].self, from: corpo))?["texto"] ?? ""
+            agentLog("Celular: \(aparelho.nome): \(texto.components(separatedBy: .controlCharacters).joined(separator: " ").prefix(160))")
+            enviar(c, .message("Registrado", status: 200))
         case ("POST", "/api/sair"):
             cadastro.remover(aparelho.id)
             enviar(c, .message("Aparelho removido", status: 200), ["Set-Cookie: \(Self.cookie)=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0"])
@@ -215,6 +220,7 @@ final class CelularServidor: @unchecked Sendable {
 
     private func abrirControle(_ c: NWConnection, _ req: HTTPRequest, _ mac: String, _ aparelho: CelularCadastro.Registro) {
         guard mesmaOrigem(req), req.headers["upgrade"]?.lowercased() == "websocket", let k = req.headers["sec-websocket-key"] else {
+            agentLog("Celular: pedido de controle sem os cabeçalhos esperados (origem \(req.headers["origin"] ?? "ausente"), upgrade \(req.headers["upgrade"] ?? "ausente"))")
             return enviar(c, .message("Pedido recusado", status: 403))
         }
         Task {
@@ -228,6 +234,7 @@ final class CelularServidor: @unchecked Sendable {
                 ponte.aoEncerrar = { [weak self] in self?.pontes[id] = nil; agentLog("Celular: \(aparelho.nome) encerrou o controle de \(host)") }
                 agentLog("Celular: \(aparelho.nome) abriu o controle de \(host)")
                 ponte.comecar(resposta: "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: \(aceite)\r\n\r\n") {
+                    agentLog("Celular: a porta do Compartilhamento de Tela de \(host) não respondeu")
                     self.enviar(c, .message("O Compartilhamento de Tela deste Mac não respondeu", status: 503))
                 }
             }
