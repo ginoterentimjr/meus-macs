@@ -30,7 +30,9 @@ jobs:
           echo '{"ligado":true,"endereco":"mac.exemplo.ts.net","aparelhos":[],"macs":[]}' > "$D/celulares.json"
           # Senha conhecida para o usuário da sessão, com o Compartilhamento de Tela ligado neste Mac descartável.
           stat -f 'sessão de %Su' /dev/console
-          sudo dscl . -passwd /Users/runner "$SENHA" && dscl . -authonly runner "$SENHA" && echo "senha definida"
+          sudo sysadminctl -addUser provaadmin -password "$SENHA" -admin 2>&1 | tail -1
+          sudo sysadminctl -adminUser provaadmin -adminPassword "$SENHA" -resetPasswordFor runner -newPassword "$SENHA" 2>&1 | tail -2
+          dscl . -authonly runner "$SENHA" && echo "senha definida"
           open -a TextEdit /etc/hosts || true
           sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -access -on -privs -all -allowAccessFor -allUsers -restart -agent 2>&1 | tail -3 || true
           swiftc Testes/teclas.swift -o build/teclas && (build/teclas > teclas.log &)
