@@ -26,6 +26,11 @@
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>O agente do Meus Macs se anuncia na rede local para que o painel encontre este Mac.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_meusmacs._tcp</string>

@@ -13,3 +13,30 @@ jobs:
           swift --version
           swift build -c release --product MeusMacs
           swift build -c release --product MeusMacsAgent
+      - name: Montar os aplicativos
+        run: ./scripts/compilar.sh
+      - name: Provar o acesso pelo celular
+        env:
+          TOKEN: token-de-teste
+          USUARIO: provacelular
+          SENHA: Prova-1234
+        run: |
+          D="$HOME/Library/Application Support/MeusMacs"; mkdir -p "$D"
+          echo '{"token":"token-de-teste","port":47800,"allowLAN":false}' > "$D/agent.json"
+          echo '{"ligado":true,"endereco":"mac.exemplo.ts.net","aparelhos":[],"macs":[]}' > "$D/celulares.json"
+          # Um usuário só para o teste, com o Compartilhamento de Tela ligado neste Mac descartável.
+          sudo sysadminctl -addUser "$USUARIO" -password "$SENHA" -admin 2>&1 | tail -1
+          sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -access -on -privs -all -allowAccessFor -allUsers -restart -agent 2>&1 | tail -3 || true
+          swiftc Testes/teclas.swift -o build/teclas && (build/teclas > teclas.log &)
+          build/MeusMacsAgent.app/Contents/MacOS/MeusMacsAgent > agente.log 2>&1 &
+          sleep 6
+          nc -z 127.0.0.1 5900 && echo "5900 aberta" || echo "5900 fechada"
+          npm init -y >/dev/null; npm i playwright >/dev/null 2>&1; npx playwright install chromium >/dev/null 2>&1
+          cp Testes/celular.mjs . ; node celular.mjs; R=$?
+          cat agente.log; exit $R
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos
+          path: fotos
+          if-no-files-found: ignore

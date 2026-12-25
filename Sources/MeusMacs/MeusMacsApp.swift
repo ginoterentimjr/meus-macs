@@ -88,6 +88,11 @@ struct MeusMacsApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1100, height: 720)
 
+        Window("Acesso pelo celular", id: "celular") {
+            CelularView()
+        }
+        .defaultSize(width: 560, height: 720)
+
         Settings {
             SettingsView()
                 .environmentObject(updater)

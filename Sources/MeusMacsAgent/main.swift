@@ -10,6 +10,9 @@ import MeusMacsCore
 //   GET  /screen.jpg  → miniatura da tela (?w=640)      (com token)
 //   POST /restart     → encerra; o launchd reinicia    (com token)
 //   POST /update      → pede ao painel deste Mac que se atualize (com token)
+//   *    /celular/... → cadastro dos celulares          (com token e só deste próprio Mac)
+//
+// O painel do celular é outro servidor (CelularServidor), numa porta só local, desligado até ser ativado.
 
 setvbuf(stdout, nil, _IOLBF, 0)
 
@@ -103,6 +106,57 @@ func authorized(_ request: HTTPRequest) -> Bool {
     return constantTimeEquals(String(header.dropFirst(7)), config.token)
 }
 
+let cadastro = CelularCadastro()
+let frota = CelularFrota(token: config.token, cadastro: cadastro, info: systemInfo, grabber: grabber)
+let celular = CelularServidor(cadastro: cadastro, frota: frota, portaAgente: config.port,
+                              web: Bundle.main.resourceURL?.appendingPathComponent("web") ?? URL(fileURLWithPath: "web"))
+if cadastro.ligado { celular.ligar() }
+
+/// Cadastro dos celulares, pedido pelo painel deste Mac.
+func administrarCelular(_ request: HTTPRequest, _ respond: @escaping (HTTPResponse) -> Void) {
+    let id = request.query["id"] ?? ""
+    switch (request.method, request.path) {
+    case ("GET", "/celular/estado"): break
+    case ("POST", "/celular/ligar"):
+        DispatchQueue.global().async {
+            guard let nome = Tailscale.rede()?.nome, !nome.isEmpty else {
+                cadastro.definir(ligado: false, endereco: nil, aviso: Tailscale.instalado ? "O Tailscale deste Mac está desligado. Ligue-o e tente de novo." : "O Tailscale não está instalado neste Mac.")
+                return respond(.json(cadastro.estado()))
+            }
+            celular.ligar()
+            switch Tailscale.ligarFunnel(porta: MeusMacs.portaCelular) {
+            case .ligado:
+                cadastro.definir(ligado: true, endereco: nome)
+                agentLog("Celular: acesso ligado em https://\(nome)")
+            case .precisaLiberar(let url):
+                celular.desligar()
+                cadastro.definir(ligado: false, endereco: nil, aviso: "Falta liberar o recurso na sua conta do Tailscale, uma única vez.", liberar: url)
+            case .falhou(let motivo):
+                celular.desligar()
+                cadastro.definir(ligado: false, endereco: nil, aviso: motivo)
+            }
+            respond(.json(cadastro.estado()))
+        }
+        return
+    case ("POST", "/celular/desligar"):
+        DispatchQueue.global().async {
+            celular.desligar()
+            let ok = Tailscale.desligarFunnel()
+            cadastro.definir(ligado: false, endereco: nil, aviso: ok ? nil : "O painel foi desligado, mas o Tailscale não confirmou a retirada do endereço.")
+            agentLog("Celular: acesso desligado")
+            respond(.json(cadastro.estado()))
+        }
+        return
+    case ("POST", "/celular/convite"): cadastro.novoConvite()
+    case ("POST", "/celular/cancelar"): cadastro.cancelarConvite()
+    case ("POST", "/celular/autorizar"): if cadastro.autorizar(id) { agentLog("Celular: aparelho \(id) autorizado") }
+    case ("POST", "/celular/remover"): cadastro.remover(id); agentLog("Celular: aparelho \(id) removido")
+    case ("POST", "/celular/renomear"): cadastro.renomear(id, request.query["nome"] ?? "")
+    default: return respond(.message("Não encontrado", status: 404))
+    }
+    respond(.json(cadastro.estado()))
+}
+
 let server: HTTPServer
 do {
     server = try HTTPServer(port: config.port, service: service, allowLAN: config.allowLAN) { request, respond in
@@ -121,6 +175,13 @@ do {
                 respond(.message("Token inválido", status: 401))
             }
             return
+        }
+
+        if request.path.hasPrefix("/celular/") {
+            guard ["127.0.0.1", "::1"].contains(request.remoteHost) else {
+                return respond(.message("O cadastro de celulares só pode ser feito no próprio Mac", status: 403))
+            }
+            return administrarCelular(request, respond)
         }
 
         switch (request.method, request.path) {

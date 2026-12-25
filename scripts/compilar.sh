@@ -82,6 +82,9 @@ sign() {
   SIGNED_WITH="-"
 }
 
+# Arquivos do painel do celular (sem espaços no caminho), para a impressão digital do agente.
+web_files() { [ -d "$1/Contents/Resources/web" ] && [ "$1" = build/MeusMacsAgent.app ] && ls "$1"/Contents/Resources/web/* || true; }
+
 make_app() {
   local exe=$1 app=$2 plist=$3
   local out="build/$app.app"
@@ -93,6 +96,7 @@ make_app() {
     # Versão e pasta do repositório, para a atualização automática do painel.
     # (Só no painel: mudar o agente faria o macOS pedir de novo a Gravação de Tela.)
     /usr/libexec/PlistBuddy -c "Add :MeusMacsCommit string $(git rev-parse HEAD 2>/dev/null || echo '')" "$out/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Add :MeusMacsBranch string $(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo main)" "$out/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Add :MeusMacsRepo string $(pwd)" "$out/Contents/Info.plist"
   fi
   if [ "$exe" = MeusMacs ]; then
@@ -103,9 +107,13 @@ make_app() {
     cp Resources/brand/Fonts/*.ttf "$out/Contents/Resources/Fonts/"
   else
     cp build/AgentIcon.icns "$out/Contents/Resources/AppIcon.icns"
+    # O painel do celular, servido pelo agente.
+    mkdir -p "$out/Contents/Resources/web"
+    cp Resources/web/* Resources/brand/Fonts/*.ttf "$out/Contents/Resources/web/"
+    cp Resources/brand/logo-gt-mark.png "$out/Contents/Resources/web/logo.png"
   fi
   CONTENT=$(shasum -a 256 "$out/Contents/MacOS/$exe" "$out/Contents/Info.plist" \
-    "$out/Contents/Resources/AppIcon.icns" | awk '{print $1}' | shasum -a 256 | awk '{print $1}')
+    "$out/Contents/Resources/AppIcon.icns" $(web_files "$out") | awk '{print $1}' | shasum -a 256 | awk '{print $1}')
   sign "$out"
   if [ "$exe" = MeusMacsAgent ]; then
     # Impressão digital do agente: conteúdo antes de assinar + a assinatura usada.

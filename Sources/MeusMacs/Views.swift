@@ -507,6 +507,10 @@ struct MenuBarContent: View {
         Button("Atualizar todos os Macs") {
             Task { await updater.updateAll(fleet: fleet) }
         }
+        Button("Acesso pelo celular…") {
+            openWindow(id: "celular")
+            NSApp.activate(ignoringOtherApps: true)
+        }
         SettingsLink { Text("Ajustes…") }
         Divider()
         Button("Sair do Meus Macs") { NSApp.terminate(nil) }

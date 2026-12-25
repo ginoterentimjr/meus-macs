@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#1B1512">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Meus Macs">
+<meta name="format-detection" content="telephone=no">
+<title>Meus Macs</title>
+<link rel="icon" href="/icone-180.png">
+<link rel="apple-touch-icon" href="/icone-180.png">
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header id="topo">
+  <img src="/logo.png" alt="">
+  <div class="assinatura"><b>GINO TERENTIM</b><span>RETHINKING LEARNING</span></div>
+  <h1>Meus <em>Macs</em></h1>
+</header>
+
+<main id="carregando" class="tela centro"><p class="nota">Conectando…</p></main>
+
+<main id="cadastro" class="tela" hidden>
+  <p class="olho">Cadastro do aparelho</p>
+  <h2>Solicitar <em>acesso</em></h2>
+  <div id="dica-iphone" class="cartao dica" hidden>
+    <b>Instale antes de solicitar</b>
+    <ol>
+      <li>Toque em <b>Compartilhar</b> e escolha <b>Adicionar à Tela de Início</b>.</li>
+      <li>Abra o Meus Macs pelo ícone. O código já estará preenchido.</li>
+    </ol>
+  </div>
+  <form id="form-cadastro" class="cartao" novalidate>
+    <label for="codigo">Código exibido no Mac</label>
+    <input id="codigo" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="14" placeholder="ABCDE-FGHJK">
+    <label for="nome">Nome deste aparelho</label>
+    <input id="nome" autocomplete="off" maxlength="40">
+    <p id="erro-cadastro" class="erro" role="alert" hidden></p>
+    <button class="principal" type="submit">Solicitar acesso</button>
+  </form>
+  <p class="nota">No Mac, abra o Meus Macs, clique no ícone de celular e em <b>Conectar celular</b>. O aparelho só terá acesso após a sua autorização.</p>
+</main>
+
+<main id="pendente" class="tela centro" hidden>
+  <p class="olho">Aguardando autorização</p>
+  <h2>Confira o <em>número</em></h2>
+  <p id="numero" class="numero"></p>
+  <p>Autorize este aparelho no Mac somente se o mesmo número aparecer lá.</p>
+  <p class="nota">Esta tela avança sozinha após a autorização.</p>
+</main>
+
+<main id="lista" class="tela" hidden>
+  <p id="aviso" class="faixa" role="status" hidden></p>
+  <div id="macs"></div>
+  <p class="nota rodape">Aparelho autorizado: <b id="meu-nome"></b> · <button id="sair" class="texto">Remover acesso</button></p>
+</main>
+
+<section id="controle" hidden>
+  <div id="palco"><div id="tela-remota"></div><div id="cobertura" hidden></div></div>
+  <div id="estado-controle" class="estado"><p></p><button class="principal" hidden>Voltar</button></div>
+  <textarea id="teclado" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Teclado"></textarea>
+  <nav id="barra">
+    <div id="teclas" hidden></div>
+    <div class="acoes">
+      <button id="fechar" aria-label="Encerrar">Sair</button>
+      <button id="modo" aria-pressed="false">Mover</button>
+      <button id="ajustar">Ajustar</button>
+      <button id="abrir-teclado" aria-pressed="false">Teclado</button>
+    </div>
+  </nav>
+</section>
+
+<dialog id="acesso">
+  <form method="dialog" id="form-acesso">
+    <h3>Controlar <em id="acesso-mac"></em></h3>
+    <label for="usuario">Usuário do Mac</label>
+    <input id="usuario" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label for="senha">Senha do Mac</label>
+    <input id="senha" type="password" autocomplete="current-password">
+    <p class="nota">A senha segue cifrada até o Mac e não fica guardada pelo Meus Macs.</p>
+    <div class="par"><button type="button" class="secundario" id="cancelar-acesso">Cancelar</button><button class="principal" type="submit">Controlar</button></div>
+  </form>
+</dialog>
+</body>
+</html>

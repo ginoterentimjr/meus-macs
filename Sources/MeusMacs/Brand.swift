@@ -84,6 +84,7 @@ struct Hexagon: Shape {
 struct BrandHeader: View {
     let subtitle: String
     let onRefresh: () -> Void
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         ZStack(alignment: .trailing) {
@@ -121,6 +122,11 @@ struct BrandHeader: View {
                     }
                     .buttonStyle(HeaderIconButton())
                     .help("Atualizar agora")
+                    Button { openWindow(id: "celular") } label: {
+                        Image(systemName: "iphone")
+                    }
+                    .buttonStyle(HeaderIconButton())
+                    .help("Acesso pelo celular")
                     SettingsLink {
                         Image(systemName: "gearshape")
                     }

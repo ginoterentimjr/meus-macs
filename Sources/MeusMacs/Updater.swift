@@ -20,7 +20,9 @@ final class Updater: ObservableObject {
     /// Commit desta versão e pasta do repositório, gravados pelo scripts/compilar.sh.
     let currentCommit = (Bundle.main.object(forInfoDictionaryKey: "MeusMacsCommit") as? String) ?? ""
     private let repoPath = (Bundle.main.object(forInfoDictionaryKey: "MeusMacsRepo") as? String) ?? ""
-    private static let latestURL = URL(string: "https://api.github.com/repos/ginoterentimjr/meus-macs/commits/main")!
+    /// Acompanha o ramo de onde esta cópia foi instalada (main, salvo num Mac de teste).
+    private static let branch = (Bundle.main.object(forInfoDictionaryKey: "MeusMacsBranch") as? String).flatMap { $0.isEmpty || $0 == "HEAD" ? nil : $0 } ?? "main"
+    private static let latestURL = URL(string: "https://api.github.com/repos/ginoterentimjr/meus-macs/commits/\(branch)")!
     static let logPath = NSHomeDirectory() + "/Library/Logs/MeusMacs-atualizacao.log"
 
     var shortVersion: String {
