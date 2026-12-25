@@ -1,12 +1,24 @@
 // Prova do acesso pelo celular contra o agente de verdade, em um Mac limpo do GitHub.
 import { chromium, devices } from 'playwright';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 const TOKEN = process.env.TOKEN, B = 'http://localhost:47801', A = 'http://127.0.0.1:47800';
 let falhas = 0;
 const prova = (nome, ok, extra = '') => { console.log(`${ok ? '✓' : '✗ FALHOU'} ${nome} ${extra}`); if (!ok) falhas++; };
 const adm = async (a, m = 'POST') => (await fetch(`${A}/celular/${a}`, { method: m, headers: { Authorization: `Bearer ${TOKEN}` } })).json();
 const st = async (u, o) => (await fetch(u, o)).status;
 mkdirSync('fotos', { recursive: true });
+
+const foto = (nome) => pg.screenshot({ path: `fotos/${nome}.png`, timeout: 15000 }).catch(() => console.log(`  (foto ${nome} não saiu)`));
+const fluidez = async (onde) => {
+  const r = await pg.evaluate(() => new Promise((ok) => {
+    let n = 0, pior = 0, antes = performance.now(); const fim = antes + 4000;
+    const passo = () => { const a = performance.now(); pior = Math.max(pior, a - antes); antes = a; n++; a < fim ? setTimeout(passo, 0) : ok({ passos: n, pior: Math.round(pior) }); };
+    passo();
+  }));
+  const q = await pg.evaluate(() => { const c = document.querySelector('#tela-remota canvas'); return c && { w: c.width, h: c.height, css: c.style.width, img: c.toDataURL('image/jpeg', 0.6) }; });
+  console.log(`  ${onde}: fluidez`, JSON.stringify(r), q && `${q.w}x${q.h} css ${q.css}`);
+  if (q) writeFileSync(`fotos/tela-${onde}.jpg`, Buffer.from(q.img.split(',')[1], 'base64'));
+};
 
 // Quem não é cadastrado não vê nada
 for (const p of ['macs', 'tela?mac=x', 'eu', 'controle?mac=x']) prova(`sem chave: ${p}`, await st(`${B}/api/${p}`) === 401);
@@ -67,7 +79,8 @@ if (await pg.locator('.mac .principal').isEnabled()) {
   prova('controla o Mac com usuário e senha', ok, ok ? '' : await pg.textContent('#estado-controle p'));
   if (ok) {
     await pg.waitForTimeout(8000);
-    await pg.screenshot({ path: 'fotos/4-controle.png' });
+    await fluidez('conectado');
+    await foto('4-controle');
     await pg.click('#abrir-teclado');
     for (const [t, bit] of [['comando', '100000'], ['opcao', '80000'], ['controle', '40000'], ['maiuscula', '20000']]) {
       await pg.click(`[data-tecla=${t}]`); await pg.waitForTimeout(700);
@@ -75,15 +88,15 @@ if (await pg.locator('.mac .principal').isEnabled()) {
       prova(`tecla ${t}`, l.includes(`flags=${bit} `), l);
       await pg.click(`[data-tecla=${t}]`); await pg.waitForTimeout(500);
     }
-    await pg.screenshot({ path: 'fotos/5-teclado.png' });
+    await foto('5-teclado');
     await pg.click('#modo'); await pg.waitForTimeout(500);
-    await pg.screenshot({ path: 'fotos/6-aproximado.png' });
+    await foto('6-aproximado');
+    await fluidez('aproximado');
     await adm(`remover?id=${ap.id}`);
     await pg.waitForTimeout(2500);
     prova('remover o aparelho derruba o controle aberto', await pg.locator('#estado-controle').isVisible());
   }
 } else prova('Compartilhamento de Tela disponível para o teste', false);
-if (!falhas) await 0;
 await adm(`remover?id=${ap.id}`);
 prova('removido, perde o acesso', await st(`${B}/api/macs`, { headers: { Cookie: cookie } }) === 401);
 prova('sem erros na página', erros.length === 0, erros.join(' | '));
