@@ -75,7 +75,7 @@ No Mac que fica ligado por mais tempo, clique no ícone de celular do painel, de
 - O painel do celular (`Resources/web`) é servido pelo agente na porta 47801, que só atende no próprio Mac; o Tailscale Funnel a publica em `https://nome-do-mac.ts.net`. O servidor dos Macs (47800) nunca é publicado.
 - Cada aparelho tem chave própria e só entra depois de autorizado. O código de cadastro vale 10 minutos, uma única vez, e é anulado após 5 erros. Remover um aparelho encerra o acesso na hora. O cadastro fica em `~/Library/Application Support/MeusMacs/celulares.json`, sem as chaves.
 - O controle usa o Compartilhamento de Tela do macOS, com o usuário e a senha do Mac.
-- `Resources/web/novnc.js` é o [noVNC](https://github.com/novnc/noVNC) 1.7.0 (MPL-2.0), gerado com `esbuild core/rfb.js --bundle --minify --format=esm --target=es2022`.
+- `Resources/web/novnc.js` é o [noVNC](https://github.com/novnc/noVNC) 1.7.0 (MPL-2.0), gerado com `esbuild core/rfb.js --bundle --minify --format=esm --target=es2022`, sem a linha `supportsWebCodecsH264Decode = await …` de `core/util/browser.js`: em alguns celulares esse teste nunca termina e o controle fica em "Conectando".
 
 ## Atualizar
 

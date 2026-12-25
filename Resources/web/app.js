@@ -159,7 +159,8 @@ $('sair').onclick = async () => {
 
 // ---------- Controle ----------
 
-let rfb = null, alvo = null, conectou = false;
+let rfb = null, alvo = null, conectou = false, tentativa = 0;
+const registrar = (texto) => { api('registro', { texto }).catch(() => {}); };
 
 function pedirSenha(mac) {
   alvo = mac;
@@ -194,31 +195,48 @@ async function controlar(mac, username, password) {
   zoom = 1; px = py = 0; aplicar(); definirModo(false);
   mostrar('controle');
   estado(`Conectando a ${mac.nome}…`, true);
+  const vez = ++tentativa;
   let RFB;
-  try { ({ default: RFB } = await import('/novnc.js')); } catch { return estado('Não foi possível carregar o controle. Tente novamente.', true); }
-  if ($('controle').hidden) return;
+  try {
+    ({ default: RFB } = await Promise.race([import('/novnc.js'), new Promise((_, nao) => setTimeout(() => nao(new Error('tempo esgotado')), 20000))]));
+  } catch (x) {
+    registrar('não carregou o controle: ' + x.message);
+    if (vez === tentativa) estado('Não foi possível carregar o controle. Tente novamente.', true);
+    return;
+  }
+  if (vez !== tentativa || $('controle').hidden) return;
   const sessao = new RFB($('tela-remota'), `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/controle?mac=${encodeURIComponent(mac.id)}`,
     { shared: true, credentials: { username, password } });
   rfb = sessao;
+  // Uma sessão nova no macOS pode demorar; além disso, encerra e explica.
+  const limite = setTimeout(() => {
+    if (rfb !== sessao || conectou) return;
+    registrar('sem resposta do Compartilhamento de Tela em 40 s');
+    mensagem = 'O Mac não respondeu a tempo. Confira se ele está acordado, com a sessão do seu usuário aberta, e tente novamente.';
+    sessao.disconnect();
+  }, 40000);
   sessao.scaleViewport = true;
   sessao.focusOnClick = false;
   sessao.background = '#1B1512';
   sessao.qualityLevel = 6; sessao.compressionLevel = 4;
   sessao.addEventListener('connect', () => {
-    conectou = true; estado('');
+    conectou = true; clearTimeout(limite); estado('');
+    registrar('conectado');
     try { localStorage.setItem('usuario:' + mac.id, username); } catch { /* sem armazenamento */ }
   });
   sessao.addEventListener('credentialsrequired', () => { mensagem = 'Este Mac pediu outro tipo de acesso. Confira o Compartilhamento de Tela em Ajustes do Sistema.'; sessao.disconnect(); });
   sessao.addEventListener('securityfailure', () => { mensagem = 'Usuário ou senha não aceitos pelo Mac. Confira e tente novamente.'; });
   sessao.addEventListener('disconnect', () => {
+    clearTimeout(limite);
     if (rfb !== sessao) return;
+    registrar('encerrado: ' + (mensagem || (conectou ? 'após conectar' : 'antes de conectar')));
     rfb = null; $('teclado').blur();
     estado(mensagem || (conectou ? 'A conexão foi encerrada.' : 'O Mac não aceitou a conexão. Confira o usuário, a senha e o Compartilhamento de Tela.'), true);
   });
 }
 
 function encerrar() {
-  const s = rfb; rfb = null;
+  const s = rfb; rfb = null; tentativa++;
   try { s?.disconnect(); } catch { /* já encerrada */ }
   soltarModificadoras(); $('teclado').blur();
   mostrar('lista'); atualizar();
