@@ -87,7 +87,8 @@ dialog h3 { margin: 0 0 16px; font-size: 21px; line-height: 1.25; color: var(--t
 #barra { position: relative; z-index: 2; background: var(--escuro2); border-top: 1px solid var(--borda); padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); display: grid; gap: 8px; }
 #barra button { min-height: 44px; border: 1px solid var(--borda); border-radius: 12px; background: var(--escuro); color: #FBEEE5; font-weight: 500; font-size: 14px; padding: 0 12px; user-select: none; -webkit-user-select: none; }
 #barra button[aria-pressed=true] { background: #CF5520; border-color: #CF5520; }
-.acoes { display: grid; grid-template-columns: 1fr 1.3fr 1fr 1fr 44px; gap: 6px; }
+.acoes { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.35fr) minmax(0,1.2fr) minmax(0,1.2fr) 44px; gap: 6px; }
+#barra .acoes button { padding: 0 2px; }
 #abrir-ajuda { padding: 0; font-size: 17px; }
 #teclas .atalho { color: var(--ouro); }
 #teclas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
