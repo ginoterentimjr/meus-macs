@@ -60,19 +60,45 @@
 </main>
 
 <section id="controle" hidden>
-  <div id="palco"><div id="tela-remota"></div><div id="cobertura" hidden></div></div>
+  <div id="palco">
+    <div id="tela-remota"></div>
+    <div id="cobertura"></div>
+    <svg id="cursor" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M2.2 1.2v18.2l4.7-4.4 3.3 7.4 3.3-1.5-3.2-7.2h6.6z"/></svg>
+    <p id="dica-gesto" role="status" hidden></p>
+  </div>
   <div id="estado-controle" class="estado"><p></p><button class="principal" hidden>Voltar</button></div>
   <textarea id="teclado" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Teclado"></textarea>
   <nav id="barra">
     <div id="teclas" hidden></div>
     <div class="acoes">
       <button id="fechar" aria-label="Encerrar">Sair</button>
-      <button id="modo" aria-pressed="false">Mover</button>
-      <button id="ajustar">Ajustar</button>
+      <button id="modo" aria-label="Modo de uso">Trackpad</button>
+      <button id="ajustar" >Ampliar</button>
       <button id="abrir-teclado" aria-pressed="false">Teclado</button>
+      <button id="abrir-ajuda" aria-label="Como usar">?</button>
     </div>
   </nav>
 </section>
+
+<dialog id="ajuda" aria-labelledby="ajuda-titulo">
+  <form method="dialog">
+    <h3 id="ajuda-titulo" tabindex="-1" autofocus>Como usar o <em>controle</em></h3>
+    <p class="olho">Modo Trackpad</p>
+    <dl class="gestos">
+      <dt>Deslize um dedo</dt><dd>Move o cursor</dd>
+      <dt>Toque</dt><dd>Clique</dd>
+      <dt>Dois toques rápidos</dt><dd>Clique duplo</dd>
+      <dt>Toque com dois dedos</dt><dd>Clique secundário (botão direito)</dd>
+      <dt>Deslize dois dedos</dt><dd>Rolagem da página</dd>
+      <dt>Afaste ou aproxime dois dedos</dt><dd>Zoom, também em <b>Ampliar</b></dd>
+      <dt>Toque, segure e deslize</dt><dd>Arrastar: selecionar texto, mover janelas e arquivos</dd>
+    </dl>
+    <p class="olho">Modo Toque</p>
+    <p>O clique acontece onde o dedo toca. Com zoom, um dedo desloca a imagem. Os gestos de dois dedos e o arrasto são os mesmos.</p>
+    <p class="nota">Com o celular na horizontal, a tela do Mac aparece maior.</p>
+    <button class="principal">Entendi</button>
+  </form>
+</dialog>
 
 <dialog id="acesso">
   <form method="dialog" id="form-acesso">

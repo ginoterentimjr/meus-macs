@@ -192,7 +192,7 @@ $('fechar').onclick = encerrar;
 async function controlar(mac, username, password) {
   clearTimeout(relogio);
   conectou = false; mensagem = '';
-  zoom = 1; px = py = 0; aplicar(); definirModo(false);
+  reiniciarGestos();
   mostrar('controle');
   estado(`Conectando a ${mac.nome}…`, true);
   const vez = ++tentativa;
@@ -222,6 +222,11 @@ async function controlar(mac, username, password) {
   sessao.addEventListener('connect', () => {
     conectou = true; clearTimeout(limite); estado('');
     registrar('conectado');
+    cursor.x = sessao._fbWidth / 2; cursor.y = sessao._fbHeight / 2;
+    observarQuadro.observe(sessao._canvas); desenharCursor();
+    let vista = false;
+    try { vista = localStorage.getItem('ajuda-vista') === '1'; localStorage.setItem('ajuda-vista', '1'); } catch { /* sem armazenamento */ }
+    if (!vista && matchMedia('(pointer: coarse)').matches) $('ajuda').showModal();
     try { localStorage.setItem('usuario:' + mac.id, username); } catch { /* sem armazenamento */ }
   });
   sessao.addEventListener('credentialsrequired', () => { mensagem = 'Este Mac pediu outro tipo de acesso. Confira o Compartilhamento de Tela em Ajustes do Sistema.'; sessao.disconnect(); });
@@ -238,50 +243,279 @@ async function controlar(mac, username, password) {
 function encerrar() {
   const s = rfb; rfb = null; tentativa++;
   try { s?.disconnect(); } catch { /* já encerrada */ }
-  soltarModificadoras(); $('teclado').blur();
+  soltarModificadoras(); $('teclado').blur(); reiniciarGestos();
   mostrar('lista'); atualizar();
 }
 
-// Aproximar e mover: a cobertura recebe os gestos; fora desse modo, o toque é o do mouse.
-let zoom = 1, px = 0, py = 0, movendo = false;
-const palco = $('palco'), cobertura = $('cobertura');
+// ---------- Gestos ----------
+// Trackpad (padrão): um dedo desliza o cursor, como no trackpad do Mac, e o toque clica onde o cursor está.
+// Toque: o clique acontece onde o dedo toca; com zoom, um dedo desloca a imagem.
+// Nos dois modos: dois dedos rolam, a pinça aproxima, o toque com dois dedos é o clique secundário
+// e tocar, segurar e deslizar arrasta. Os eventos seguem direto ao Mac, nas coordenadas da tela dele.
 
+const palco = $('palco'), cobertura = $('cobertura'), seta = $('cursor');
+const BOTAO = { esquerdo: 1, direito: 4, acima: 8, abaixo: 16, esquerda: 32, direita: 64 };
+const PASSO = 14;      // deslize, em pixels do celular, de cada passo de rolagem
+const SEGURAR = 450;   // tempo parado, em ms, que inicia o arrasto
+const FOLGA = 10;      // movimento, em pixels, que ainda conta como toque
+let zoom = 1, px = 0, py = 0, modo = 'trackpad';
+try { if (localStorage.getItem('modo') === 'toque') modo = 'toque'; } catch { /* sem armazenamento */ }
+const cursor = { x: 0, y: 0 };
+let botoes = 0, envio = 0;
+
+const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
+const conectada = () => rfb && rfb._rfbConnectionState === 'connected' && rfb._fbWidth > 0;
+const quadro = () => rfb._canvas.getBoundingClientRect();
+
+function enviar() {
+  cancelAnimationFrame(envio); envio = 0;
+  if (!conectada()) return;
+  rfb.constructor.messages.pointerEvent(rfb._sock, Math.round(cursor.x), Math.round(cursor.y), botoes);
+}
+const enviarNoQuadro = () => { if (!envio) envio = requestAnimationFrame(enviar); };
+function clicar(mascara) { enviar(); botoes |= mascara; enviar(); botoes &= ~mascara; enviar(); }
+
+// Leva o cursor ao ponto tocado (modo Toque).
+function apontar(cx, cy) {
+  if (!conectada()) return;
+  const r = quadro();
+  if (!r.width) return;
+  cursor.x = limitar((cx - r.left) / r.width * rfb._fbWidth, 0, rfb._fbWidth - 1);
+  cursor.y = limitar((cy - r.top) / r.height * rfb._fbHeight, 0, rfb._fbHeight - 1);
+  desenharCursor();
+}
+
+// Desliza o cursor (modo Trackpad): devagar é preciso, rápido atravessa a tela.
+function deslizar(dx, dy, velocidade) {
+  if (!conectada()) return;
+  const r = quadro(), ganho = limitar(0.75 + velocidade * 1.1, 0.75, 3);
+  if (!r.width) return;
+  cursor.x = limitar(cursor.x + dx * ganho * rfb._fbWidth / r.width, 0, rfb._fbWidth - 1);
+  cursor.y = limitar(cursor.y + dy * ganho * rfb._fbHeight / r.height, 0, rfb._fbHeight - 1);
+  desenharCursor(); seguirCursor();
+}
+
+function noPalco() {
+  const r = quadro(), p = palco.getBoundingClientRect();
+  return [r.left - p.left + cursor.x / rfb._fbWidth * r.width, r.top - p.top + cursor.y / rfb._fbHeight * r.height];
+}
+const mostrarCursor = (sim) => { seta.toggleAttribute('hidden', !sim); };   // SVG não tem a propriedade hidden
+function desenharCursor() {
+  if (!conectada()) return mostrarCursor(false);
+  const [x, y] = noPalco();
+  seta.style.transform = `translate(${x}px, ${y}px)`;
+  mostrarCursor(true);
+}
+const observarQuadro = new ResizeObserver(() => desenharCursor());
+
+// Com zoom, a imagem acompanha o cursor quando ele chega perto da borda.
+function seguirCursor() {
+  if (zoom <= 1 || modo !== 'trackpad') return;
+  const [x, y] = noPalco(), m = 56, w = palco.clientWidth, h = palco.clientHeight;
+  const ax = x < m ? m - x : x > w - m ? w - m - x : 0, ay = y < m ? m - y : y > h - m ? h - m - y : 0;
+  if (ax || ay) { px += ax; py += ay; aplicar(); }
+}
+
+function imagem() {
+  const w = palco.clientWidth, h = palco.clientHeight;
+  if (!conectada()) return [w * zoom, h * zoom];
+  const e = Math.min(w / rfb._fbWidth, h / rfb._fbHeight) * zoom;
+  return [rfb._fbWidth * e, rfb._fbHeight * e];
+}
 function aplicar() {
   const w = palco.clientWidth, h = palco.clientHeight, t = $('tela-remota');
-  px = Math.min(0, Math.max(w - w * zoom, px)); py = Math.min(0, Math.max(h - h * zoom, py));
+  // A imagem ocupa a largura ou a altura do palco: o limite é a borda dela, sem deixar faixa vazia além do necessário.
+  const [iw, ih] = imagem(), ox = (w * zoom - iw) / 2, oy = (h * zoom - ih) / 2;
+  px = iw <= w ? (w - iw) / 2 - ox : limitar(px, w - iw - ox, -ox);
+  py = ih <= h ? (h - ih) / 2 - oy : limitar(py, h - ih - oy, -oy);
   t.style.width = zoom * 100 + '%'; t.style.height = zoom * 100 + '%';
   t.style.transform = `translate(${px}px, ${py}px)`;
+  $('ajustar').textContent = zoom > 1.01 ? 'Ajustar' : 'Ampliar';
+  $('ajustar').setAttribute('aria-label', zoom > 1.01 ? 'Mostrar a tela inteira' : 'Ampliar em torno do cursor');
+  desenharCursor();
 }
 new ResizeObserver(aplicar).observe(palco);
 
-function definirModo(m) {
-  movendo = m; cobertura.hidden = !m;
-  $('modo').setAttribute('aria-pressed', m);
-}
-$('modo').onclick = () => { definirModo(!movendo); if (movendo && zoom === 1) ampliar(2.2, palco.clientWidth / 2, palco.clientHeight / 2); };
-$('ajustar').onclick = () => { zoom = 1; px = py = 0; aplicar(); definirModo(false); };
-
 function ampliar(novo, x, y) {
-  novo = Math.min(6, Math.max(1, novo));
+  novo = limitar(novo, 1, 5);
   px = x - (x - px) * novo / zoom; py = y - (y - py) * novo / zoom;
   zoom = novo; aplicar();
 }
-const dedos = new Map();
-cobertura.addEventListener('pointerdown', (e) => { cobertura.setPointerCapture(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); });
-for (const n of ['pointerup', 'pointercancel']) cobertura.addEventListener(n, (e) => dedos.delete(e.pointerId));
-cobertura.addEventListener('pointermove', (e) => {
-  const antes = dedos.get(e.pointerId);
-  if (!antes) return;
-  const agora = [e.clientX, e.clientY], r = palco.getBoundingClientRect();
-  if (dedos.size === 1) { px += agora[0] - antes[0]; py += agora[1] - antes[1]; aplicar(); }
-  else {
-    const outro = [...dedos].find(([id]) => id !== e.pointerId)[1];
-    const d = (a) => Math.hypot(a[0] - outro[0], a[1] - outro[1]);
-    px += (agora[0] - antes[0]) / 2; py += (agora[1] - antes[1]) / 2;
-    ampliar(zoom * d(agora) / Math.max(1, d(antes)), (agora[0] + outro[0]) / 2 - r.left, (agora[1] + outro[1]) / 2 - r.top);
+// Um toque amplia em torno do cursor até preencher a tela do celular; outro volta à tela inteira.
+$('ajustar').onclick = () => {
+  if (!conectada()) return;
+  if (zoom > 1.01) { zoom = 1; px = py = 0; return aplicar(); }
+  const w = palco.clientWidth, h = palco.clientHeight, [iw, ih] = imagem(), [x, y] = noPalco();
+  zoom = limitar(Math.max(w / iw, h / ih), 2, 3.2);
+  px = w / 2 - x * zoom; py = h / 2 - y * zoom;
+  aplicar();
+};
+
+let avisoGesto = 0;
+function dica(texto) {
+  const d = $('dica-gesto');
+  d.textContent = texto; d.hidden = false;
+  clearTimeout(avisoGesto); avisoGesto = setTimeout(() => { d.hidden = true; }, 2800);
+}
+function definirModo(m, avisar) {
+  modo = m;
+  try { localStorage.setItem('modo', m); } catch { /* sem armazenamento */ }
+  $('modo').textContent = m === 'trackpad' ? 'Trackpad' : 'Toque';
+  $('modo').setAttribute('aria-label', `Modo de uso: ${$('modo').textContent}`);
+  if (avisar) dica(m === 'trackpad' ? 'Trackpad: deslize para mover o cursor e toque para clicar.' : 'Toque: o clique acontece onde o dedo toca.');
+}
+definirModo(modo, false);
+$('modo').onclick = () => definirModo(modo === 'trackpad' ? 'toque' : 'trackpad', true);
+$('abrir-ajuda').onclick = () => { $('teclado').blur(); $('ajuda').showModal(); };
+
+const toques = new Map();
+let gesto = null, primeiro = null, moveu = false, longo = 0, dois = null, ultimoToque = null, inercia = 0;
+
+function reiniciarGestos() {
+  clearTimeout(longo); pararInercia(); observarQuadro.disconnect();
+  if (botoes) { botoes = 0; enviar(); }
+  toques.clear(); gesto = null; dois = null;
+  zoom = 1; px = py = 0; aplicar();
+  mostrarCursor(false); seta.classList.remove('preso');
+}
+
+function centro() {
+  const [a, b] = [...toques.values()];
+  return [(a.x + b.x) / 2, (a.y + b.y) / 2, Math.hypot(a.x - b.x, a.y - b.y)];
+}
+
+function comecarArrasto() {
+  if (gesto !== 'um' || moveu) return;
+  const t = toques.get(primeiro);
+  if (!t) return;
+  if (modo === 'toque') apontar(t.x, t.y);
+  gesto = 'arrasto'; botoes = BOTAO.esquerdo; enviar();
+  seta.classList.add('preso');
+  navigator.vibrate?.(12);
+}
+
+function tocar(t, quando) {
+  if (modo === 'toque') {
+    // O segundo toque de um clique duplo repete o ponto do primeiro, como pede o macOS.
+    const repete = ultimoToque && quando - ultimoToque.t < 450 && Math.hypot(t.x - ultimoToque.x, t.y - ultimoToque.y) < 28;
+    if (!repete) apontar(t.x, t.y);
+    ultimoToque = { t: quando, x: t.x, y: t.y };
   }
-  dedos.set(e.pointerId, agora);
+  clicar(BOTAO.esquerdo);
+  seta.classList.add('clique'); setTimeout(() => seta.classList.remove('clique'), 140);
+}
+
+// Dedos que descem mostram o que está acima, como em qualquer página no celular.
+function emitirRolagem(r) {
+  for (let n = 0; r.ay >= PASSO && n < 12; n++) { clicar(BOTAO.acima); r.ay -= PASSO; }
+  for (let n = 0; r.ay <= -PASSO && n < 12; n++) { clicar(BOTAO.abaixo); r.ay += PASSO; }
+  for (let n = 0; r.ax >= PASSO && n < 12; n++) { clicar(BOTAO.esquerda); r.ax -= PASSO; }
+  for (let n = 0; r.ax <= -PASSO && n < 12; n++) { clicar(BOTAO.direita); r.ax += PASSO; }
+}
+
+function iniciarInercia(quando) {
+  // Velocidade média dos últimos 100 ms: parar os dedos antes de soltar encerra a rolagem ali.
+  const r = dois, rastro = r.rastro.filter(([t]) => t > quando - 100);
+  if (rastro.length < 3) return;
+  const [t1, p1] = rastro[0], [t2, p2] = rastro.at(-1);
+  let v = limitar((p2 - p1) / Math.max(16, t2 - t1), -3, 3), antes = performance.now();
+  if (Math.abs(v) < 0.35) return;
+  const passo = (agora) => {
+    const dt = Math.min(48, agora - antes); antes = agora;
+    if (r.eixo === 'y') r.ay += v * dt; else r.ax += v * dt;
+    emitirRolagem(r);
+    v *= Math.pow(0.95, dt / 16);
+    inercia = Math.abs(v) > 0.05 && conectada() ? requestAnimationFrame(passo) : 0;
+  };
+  inercia = requestAnimationFrame(passo);
+}
+function pararInercia() { cancelAnimationFrame(inercia); inercia = 0; }
+
+cobertura.addEventListener('contextmenu', (e) => e.preventDefault());
+// Tocar na tela do Mac não fecha o teclado do celular: ele fecha pelo botão Teclado.
+for (const n of ['touchstart', 'mousedown']) cobertura.addEventListener(n, (e) => e.preventDefault(), { passive: false });
+cobertura.addEventListener('pointerdown', (e) => {
+  if (!conectada()) return;
+  try { cobertura.setPointerCapture(e.pointerId); } catch { /* ponteiro já encerrado */ }
+  pararInercia();
+  toques.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: e.timeStamp, inicio: e.timeStamp });
+  if (toques.size === 1) {
+    gesto = 'um'; primeiro = e.pointerId; moveu = false;
+    clearTimeout(longo); longo = setTimeout(comecarArrasto, SEGURAR);
+  } else if (toques.size === 2 && gesto === 'um') {
+    clearTimeout(longo);
+    const [cx, cy, d] = centro();
+    gesto = 'dois';
+    dois = { d0: d, d, cx0: cx, cy0: cy, cx, cy, ax: 0, ay: 0, eixo: 'y', t0: e.timeStamp, rastro: [] };
+  } else if (gesto !== 'arrasto') gesto = 'fim';
 });
+
+cobertura.addEventListener('pointermove', (e) => {
+  const t = toques.get(e.pointerId);
+  if (!t || !conectada()) return;
+  let dx = e.clientX - t.x, dy = e.clientY - t.y;
+  const dt = Math.max(1, e.timeStamp - t.t);
+  t.x = e.clientX; t.y = e.clientY; t.t = e.timeStamp;
+
+  if (gesto === 'um' || gesto === 'arrasto') {
+    if (e.pointerId !== primeiro) return;
+    if (!moveu) {
+      if (Math.hypot(t.x - t.x0, t.y - t.y0) <= FOLGA) return;
+      moveu = true; clearTimeout(longo);
+      dx = t.x - t.x0; dy = t.y - t.y0;
+    }
+    if (modo === 'trackpad') { deslizar(dx, dy, Math.hypot(dx, dy) / dt); enviarNoQuadro(); }
+    else if (gesto === 'arrasto' || zoom <= 1) { apontar(t.x, t.y); enviarNoQuadro(); }
+    else { px += dx; py += dy; aplicar(); }
+    return;
+  }
+
+  if (toques.size < 2 || !dois || !['dois', 'rolar', 'pinca'].includes(gesto)) return;
+  const [cx, cy, d] = centro(), mx = cx - dois.cx, my = cy - dois.cy;
+  if (gesto === 'dois') {
+    if (Math.abs(d - dois.d0) > 28 && Math.abs(d / dois.d0 - 1) > 0.15) gesto = 'pinca';
+    else if (Math.hypot(cx - dois.cx0, cy - dois.cy0) > FOLGA) {
+      gesto = 'rolar';
+      dois.eixo = Math.abs(cx - dois.cx0) > 1.5 * Math.abs(cy - dois.cy0) ? 'x' : 'y';
+      if (modo === 'toque') { apontar(cx, cy); enviar(); }
+    }
+  }
+  if (gesto === 'rolar') {
+    if (dois.eixo === 'y') dois.ay += my; else dois.ax += mx;
+    dois.rastro.push([e.timeStamp, dois.eixo === 'y' ? cy : cx]);
+    while (dois.rastro[0][0] < e.timeStamp - 100) dois.rastro.shift();
+    emitirRolagem(dois);
+  } else if (gesto === 'pinca') {
+    const r = palco.getBoundingClientRect();
+    px += mx; py += my;
+    ampliar(zoom * d / Math.max(1, dois.d), cx - r.left, cy - r.top);
+  }
+  dois.cx = cx; dois.cy = cy; dois.d = d;
+});
+
+function soltar(e) {
+  const t = toques.get(e.pointerId);
+  if (!t) return;
+  const valeu = e.type === 'pointerup';
+  if ((gesto === 'um' || gesto === 'arrasto') && e.pointerId === primeiro) {
+    clearTimeout(longo);
+    if (gesto === 'um' && !moveu && valeu && e.timeStamp - t.inicio < SEGURAR) tocar(t, e.timeStamp);
+    if (gesto === 'arrasto') { botoes = 0; enviar(); seta.classList.remove('preso'); }
+    gesto = 'fim';
+  } else if (gesto === 'dois') {
+    if (valeu && e.timeStamp - dois.t0 < 400) {
+      if (modo === 'toque') apontar(dois.cx, dois.cy);
+      clicar(BOTAO.direito);
+      navigator.vibrate?.(8);
+    }
+    gesto = 'fim';
+  } else if (gesto === 'rolar') { gesto = 'fim'; iniciarInercia(e.timeStamp); }
+  else if (gesto === 'pinca') gesto = 'fim';
+  toques.delete(e.pointerId);
+  if (!toques.size) gesto = null;
+}
+cobertura.addEventListener('pointerup', soltar);
+cobertura.addEventListener('pointercancel', soltar);
 
 // ---------- Teclado ----------
 
@@ -334,6 +568,16 @@ for (const [id, rotulo] of [['esc', 'Esc'], ['tab', 'Tab'], ['comando'], ['opcao
       b.setAttribute('aria-pressed', String(!presa));
     };
   } else { b.textContent = rotulo; b.onclick = () => tecla(TECLAS[id]); }
+  $('teclas').append(b);
+}
+// Atalhos do Mac, sempre com ⌘.
+for (const [rotulo, k] of [['Copiar', 0x63], ['Colar', 0x76], ['Desfazer', 0x7a], ['Spotlight', 0x20], ['⌘Tab', 0xff09]]) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'atalho'; b.dataset.atalho = rotulo; b.textContent = rotulo;
+  b.onclick = () => {
+    soltarModificadoras();
+    rfb?.sendKey(MODIFICADORAS.comando[0], null, true); rfb?.sendKey(k, null); rfb?.sendKey(MODIFICADORAS.comando[0], null, false);
+  };
   $('teclas').append(b);
 }
 

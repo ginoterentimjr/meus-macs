@@ -73,7 +73,13 @@ dialog h3 { margin: 0 0 16px; font-size: 21px; line-height: 1.25; color: var(--t
 #controle { position: fixed; inset: 0; background: var(--escuro); display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); overscroll-behavior: none; }
 #palco { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; }
 #tela-remota { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; }
-#cobertura { position: absolute; inset: 0; touch-action: none; }
+#cobertura { position: absolute; inset: 0; touch-action: none; -webkit-touch-callout: none; }
+#controle { -webkit-user-select: none; user-select: none; }
+#cursor { position: absolute; left: 0; top: 0; z-index: 1; width: 26px; height: 26px; margin: -1px 0 0 -2px; pointer-events: none; transform-origin: 2px 1px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); transition: scale .12s ease-out; }
+#cursor path { fill: #fff; stroke: var(--escuro); stroke-width: 1.5; stroke-linejoin: round; }
+#cursor.preso path { fill: var(--laranja); stroke: #fff; }
+#cursor.clique { scale: .78; }
+#dica-gesto { position: absolute; left: 50%; top: 12px; z-index: 2; translate: -50% 0; width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 9px 16px; border-radius: 20px; background: rgba(27,21,18,.9); border: 1px solid var(--borda); color: #FBEEE5; font-size: 14px; text-align: center; pointer-events: none; }
 #teclado { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; resize: none; }
 .estado { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; color: var(--creme); background: var(--escuro); }
 .estado p { max-width: 34ch; margin: 0; }
@@ -81,6 +87,26 @@ dialog h3 { margin: 0 0 16px; font-size: 21px; line-height: 1.25; color: var(--t
 #barra { position: relative; z-index: 2; background: var(--escuro2); border-top: 1px solid var(--borda); padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); display: grid; gap: 8px; }
 #barra button { min-height: 44px; border: 1px solid var(--borda); border-radius: 12px; background: var(--escuro); color: #FBEEE5; font-weight: 500; font-size: 14px; padding: 0 12px; user-select: none; -webkit-user-select: none; }
 #barra button[aria-pressed=true] { background: #CF5520; border-color: #CF5520; }
-.acoes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.acoes { display: grid; grid-template-columns: 1fr 1.3fr 1fr 1fr 44px; gap: 6px; }
+#abrir-ajuda { padding: 0; font-size: 17px; }
+#teclas .atalho { color: var(--ouro); }
 #teclas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 #teclas button { flex: 0 0 auto; min-width: 46px; }
+
+#ajuda { width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow-y: auto; margin: auto; background: var(--escuro2); color: var(--creme); border: 1px solid var(--borda); }
+#ajuda h3 { color: #FBEEE5; outline: 0; }
+#ajuda .olho { margin: 14px 0 6px; color: var(--ouro); }
+#ajuda p { margin: 0 0 10px; font-size: 15px; }
+#ajuda .nota { color: #A89C8E; }
+#ajuda b { color: #FBEEE5; }
+.gestos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0 14px; margin: 0 0 6px; font-size: 15px; }
+.gestos dt, .gestos dd { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--borda); }
+.gestos dt { font-weight: 500; color: #FBEEE5; }
+.gestos dd { color: var(--creme); }
+#ajuda .principal { position: sticky; bottom: 0; margin-top: 8px; box-shadow: 0 0 0 8px var(--escuro2); }
+
+/* Com mouse de verdade (computador), o noVNC trata o ponteiro diretamente. */
+@media (hover: hover) and (pointer: fine) {
+  #cobertura, #cursor, #modo { display: none !important; }
+  .acoes { grid-template-columns: 1fr 1fr 1fr 44px; }
+}

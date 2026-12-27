@@ -62,7 +62,8 @@ prova('depois de autorizado, vê os Macs', await pg.locator('.mac').count() >= 1
 console.log('  miniatura visível:', await pg.locator('.mac img').isVisible());
 
 // Controle, com o Compartilhamento de Tela do macOS
-const logTeclas = () => readFileSync('teclas.log', 'utf8').trim().split('\n').pop();
+const linhas = () => readFileSync('teclas.log', 'utf8').trim().split('\n');
+const logTeclas = () => linhas().filter((l) => l.startsWith('flags=')).pop();
 const entrar = async (senha) => {
   await pg.click('.mac .principal');
   await pg.fill('#usuario', process.env.USUARIO); await pg.fill('#senha', senha);
@@ -78,6 +79,7 @@ if (await pg.locator('.mac .principal').isEnabled()) {
   const ok = await pg.waitForFunction(() => document.querySelector('#estado-controle').hidden, null, { timeout: 40000 }).then(() => true, () => false);
   prova('controla o Mac com usuário e senha', ok, ok ? '' : await pg.textContent('#estado-controle p'));
   // Agora a sessão aberta no Mac, com a senha própria do Compartilhamento de Tela.
+  if (await pg.locator('#ajuda').isVisible()) { await foto('4-ajuda'); await pg.click('#ajuda .principal'); }
   await pg.click('#fechar');
   await pg.evaluate(async () => { const { default: R } = await import('/novnc.js'); R.prototype._isSupportedSecurityType = (t) => t === 2; });
   await entrar('prova123');
@@ -88,10 +90,44 @@ if (await pg.locator('.mac .principal').isEnabled()) {
     await fluidez('conectado');
     await foto('4-controle');
     const cx = await pg.locator('#tela-remota canvas').boundingBox();
+    if (await pg.locator('#ajuda').isVisible()) await pg.click('#ajuda .principal');
     await pg.touchscreen.tap(cx.x + cx.width / 2, cx.y + cx.height / 2); await pg.waitForTimeout(1500);
     const [mx, my] = logTeclas().match(/mouse=(-?\d+),(-?\d+)/).slice(1).map(Number);
     console.log('  mouse após o toque no centro:', mx, my);
-    await pg.click('#abrir-teclado');
+    // Gestos com um e dois dedos, conferidos pelo que chega ao macOS.
+    console.log('  ' + linhas().find((l) => l.startsWith('escuta=')));
+    const cdp = await ctx.newCDPSession(pg);
+    const dedo = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+    const deslizar = async (de, ate, segurar = 0) => {
+      await dedo('touchStart', de.slice(0, 1)); if (de.length > 1) await dedo('touchStart', de);
+      await pg.waitForTimeout(segurar);
+      for (let k = 1; k <= 20; k++) { await dedo('touchMove', de.map((a, i) => [a[0] + (ate[i][0] - a[0]) * k / 20, a[1] + (ate[i][1] - a[1]) * k / 20])); await pg.waitForTimeout(20); }
+      await dedo('touchEnd', []);
+    };
+    const colher = async (nome, acao) => {
+      const n = linhas().length; await acao(); await pg.waitForTimeout(2500);
+      const l = linhas().slice(n).filter((x) => x.startsWith('evento='));
+      console.log(`  ${nome}: ${l.length} eventos | ${l.slice(0, 4).join(' | ')} … ${l.at(-1) ?? ''}`);
+      return l;
+    };
+    const soma = (l) => l.filter((x) => x.includes('=rola')).reduce((s, x) => s + Number(x.match(/linhas=(-?\d+)/)[1]), 0);
+    const antesDe = logTeclas();
+    await deslizar([[200, 560]], [[150, 600]]); await pg.waitForTimeout(800);
+    prova('um dedo desliza o cursor', logTeclas() !== antesDe, logTeclas());
+    let l = await colher('toque', () => pg.touchscreen.tap(200, 560));
+    prova('toque clica', l.some((x) => x.includes('=desce')) && l.some((x) => x.includes('=sobe')));
+    l = await colher('dois toques', async () => { await pg.touchscreen.tap(200, 560); await pg.waitForTimeout(90); await pg.touchscreen.tap(200, 560); });
+    prova('dois toques são dois cliques', l.filter((x) => x.includes('=desce')).length === 2);
+    l = await colher('rolagem para baixo', () => deslizar([[150, 560], [220, 560]], [[150, 400], [220, 400]]));
+    prova('dois dedos subindo rolam para baixo', soma(l) < 0, `soma ${soma(l)}`);
+    l = await colher('rolagem para cima', () => deslizar([[150, 400], [220, 400]], [[150, 560], [220, 560]]));
+    prova('dois dedos descendo rolam para cima', soma(l) > 0, `soma ${soma(l)}`);
+    l = await colher('arrasto', () => deslizar([[200, 560]], [[240, 580]], 600));
+    prova('segurar e deslizar arrasta', l.some((x) => x.includes('=arrasta')) && l.at(-1)?.includes('=sobe'));
+    l = await colher('clique secundário', async () => { await dedo('touchStart', [[150, 500]]); await dedo('touchStart', [[150, 500], [220, 500]]); await dedo('touchEnd', []); });
+    prova('dois dedos: clique secundário', l.some((x) => x.includes('=direito')));
+    await foto('4b-gestos');
+    await pg.click('#abrir-teclado'); await pg.click('[data-tecla=esc]');
     for (const [t, bit] of [['comando', '100000'], ['opcao', '80000'], ['controle', '40000'], ['maiuscula', '20000']]) {
       await pg.click(`[data-tecla=${t}]`); await pg.waitForTimeout(700);
       const l = logTeclas();
@@ -100,7 +136,7 @@ if (await pg.locator('.mac .principal').isEnabled()) {
     }
     await pg.locator('#teclado').pressSequentially('Prova 123');
     await foto('5-teclado');
-    await pg.click('#modo'); await pg.waitForTimeout(500);
+    await pg.click('#ajustar'); await pg.waitForTimeout(500);
     await foto('6-aproximado');
     await fluidez('aproximado');
     await adm(`remover?id=${ap.id}`);
