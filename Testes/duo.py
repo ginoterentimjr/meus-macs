@@ -75,7 +75,7 @@ async def main():
         b=await p.webkit.launch(); os.makedirs('fotos',exist_ok=True)
         c=await b.new_context(viewport=dict(width=382,height=580),screen=dict(width=466,height=678),user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Mobile/15E148 Safari/604.1',device_scale_factor=2,is_mobile=True,has_touch=True)
         g=await c.new_page(); erros=[]; g.on('pageerror',lambda e:erros.append(str(e)))
-        await g.goto('http://127.0.0.1:8765/#auto'); await g.wait_for_function("document.querySelector('#estado-controle').hidden&&document.querySelector('#tela-remota canvas')"); await g.wait_for_timeout(1500)
+        await g.goto('http://127.0.0.1:8765/#auto'); await g.wait_for_selector('#tela-remota canvas',timeout=30000); await g.wait_for_selector('#estado-controle',state='hidden',timeout=40000); await g.wait_for_timeout(1500)
         await g.click('#modo')
         for n,w,h in (('fechado',382,580),('deitado',594,368),('aberto-pe',669,867),('aberto',951,585)):
             await g.set_viewport_size(dict(width=w,height=h)); await g.wait_for_timeout(1200); await g.screenshot(path=f'fotos/webkit-{n}.png')

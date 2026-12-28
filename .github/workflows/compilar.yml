@@ -2,7 +2,7 @@ name: Prova Duo
 on: push
 jobs:
   duo:
-    strategy: {fail-fast: false, matrix: {os: [macos-26, macos-27]}}
+    strategy: {fail-fast: false, matrix: {os: [macos-26]}}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -13,12 +13,6 @@ jobs:
           xcrun simctl list devicetypes | grep -i -E "duo|18" ; xcrun simctl list runtimes; xcrun simctl help io | head -40; xcrun simctl help ui | head -30
           python3 -m venv v && v/bin/pip -q install aiohttp playwright && v/bin/playwright install webkit >/dev/null 2>&1
           v/bin/python Testes/duo.py || true
-          mkdir -p fotos; T=$(xcrun simctl list devicetypes | grep -i -E 'duo' | head -1 | sed 's/.*(\(.*\))$/\1/'); echo "TIPO $T"
-          [ -z "$T" ] && T="iPhone 17 Pro"
-          v/bin/python Testes/duo.py servir > servir.log 2>&1 &
-          D=$(xcrun simctl create Duo "$T"); xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1; sleep 20
-          xcrun simctl openurl $D "http://127.0.0.1:8765/#auto"; sleep 45; xcrun simctl io $D screenshot fotos/duo-1.png; sleep 5
-          xcrun simctl io $D enumerate | head -60; sort -u servir.log | tail -8
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: 'fotos-${{ matrix.os }}', path: fotos}
