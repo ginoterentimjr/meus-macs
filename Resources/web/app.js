@@ -2,6 +2,11 @@
 const $ = (id) => document.getElementById(id);
 const instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// O iPhone Duo informa 466 x 678 nas duas telas, aberto ou fechado: serve para reconhecer o aparelho, nunca para medir a página.
+const duo = ios && Math.min(screen.width, screen.height) === 466 && Math.max(screen.width, screen.height) === 678;
+// No Duo aberto, a barra de estado opaca encolhe o aplicativo ao voltar do segundo plano. O iOS lê isto ao adicionar à Tela de Início.
+if (duo) document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]').content = 'black-translucent';
+$('ajuda-duo').hidden = !duo;
 let mensagem = '';
 
 async function api(caminho, corpo) {
@@ -23,7 +28,7 @@ const formatar = (t) => { const c = t.toUpperCase().replace(/[^A-Z0-9]/g, '').sl
 function prepararCadastro() {
   const codigo = formatar(location.hash.slice(1));
   if (codigo && !$('codigo').value) $('codigo').value = codigo;
-  if (!$('nome').value) $('nome').value = ios ? 'iPhone' : /SM-|Samsung/i.test(navigator.userAgent) ? 'Samsung' : /Android/.test(navigator.userAgent) ? 'Celular Android' : 'Navegador';
+  if (!$('nome').value) $('nome').value = duo ? 'iPhone Duo' : ios ? 'iPhone' : /SM-|Samsung/i.test(navigator.userAgent) ? 'Samsung' : /Android/.test(navigator.userAgent) ? 'Celular Android' : 'Navegador';
   // No iPhone, o aplicativo instalado guarda a própria chave: instala-se primeiro, e o código segue junto.
   $('dica-iphone').hidden = !(ios && !instalado);
   if (!$('manifesto')) {
@@ -193,7 +198,7 @@ async function controlar(mac, username, password) {
   clearTimeout(relogio);
   conectou = false; mensagem = '';
   reiniciarGestos();
-  mostrar('controle');
+  mostrar('controle'); arranjar();
   estado(`Conectando a ${mac.nome}…`, true);
   const vez = ++tentativa;
   let RFB;
@@ -223,7 +228,7 @@ async function controlar(mac, username, password) {
     conectou = true; clearTimeout(limite); estado('');
     registrar('conectado');
     cursor.x = sessao._fbWidth / 2; cursor.y = sessao._fbHeight / 2;
-    observarQuadro.observe(sessao._canvas); desenharCursor();
+    observarQuadro.observe(sessao._canvas); arranjar(); aplicar();
     let vista = false;
     try { vista = localStorage.getItem('ajuda-vista') === '1'; localStorage.setItem('ajuda-vista', '1'); } catch { /* sem armazenamento */ }
     if (!vista && matchMedia('(pointer: coarse)').matches) $('ajuda').showModal();
@@ -258,7 +263,7 @@ const BOTAO = { esquerdo: 1, direito: 4, acima: 8, abaixo: 16, esquerda: 32, dir
 const PASSO = 14;      // deslize, em pixels do celular, de cada passo de rolagem
 const SEGURAR = 450;   // tempo parado, em ms, que inicia o arrasto
 const FOLGA = 10;      // movimento, em pixels, que ainda conta como toque
-let zoom = 1, px = 0, py = 0, modo = 'trackpad';
+let zoom = 1, px = 0, py = 0, modo = 'trackpad', modoAtual = modo;
 try { if (localStorage.getItem('modo') === 'toque') modo = 'toque'; } catch { /* sem armazenamento */ }
 const cursor = { x: 0, y: 0 };
 let botoes = 0, envio = 0;
@@ -310,7 +315,7 @@ const observarQuadro = new ResizeObserver(() => desenharCursor());
 
 // Com zoom, a imagem acompanha o cursor quando ele chega perto da borda.
 function seguirCursor() {
-  if (zoom <= 1 || modo !== 'trackpad') return;
+  if (zoom <= 1 || modoAtual !== 'trackpad') return;
   const [x, y] = noPalco(), m = 56, w = palco.clientWidth, h = palco.clientHeight;
   const ax = x < m ? m - x : x > w - m ? w - m - x : 0, ay = y < m ? m - y : y > h - m ? h - m - y : 0;
   if (ax || ay) { px += ax; py += ay; aplicar(); }
@@ -327,7 +332,11 @@ function aplicar() {
   // A imagem ocupa a largura ou a altura do palco: o limite é a borda dela, sem deixar faixa vazia além do necessário.
   const [iw, ih] = imagem(), ox = (w * zoom - iw) / 2, oy = (h * zoom - ih) / 2;
   px = iw <= w ? (w - iw) / 2 - ox : limitar(px, w - iw - ox, -ox);
-  py = ih <= h ? (h - ih) / 2 - oy : limitar(py, h - ih - oy, -oy);
+  // Com espaço de sobra, a tela do Mac sobe e o restante serve de trackpad: a mão não cobre a imagem.
+  const sobra = h - ih, livre = ios && conectada() && sobra >= 120;
+  py = livre ? -oy : ih <= h ? sobra / 2 - oy : limitar(py, h - ih - oy, -oy);
+  $('superficie').hidden = !livre;
+  if (livre) $('superficie').style.top = ih + 10 + 'px';
   t.style.width = zoom * 100 + '%'; t.style.height = zoom * 100 + '%';
   t.style.transform = `translate(${px}px, ${py}px)`;
   $('ajustar').textContent = zoom > 1.01 ? 'Ajustar' : 'Ampliar';
@@ -358,7 +367,7 @@ function dica(texto) {
   clearTimeout(avisoGesto); avisoGesto = setTimeout(() => { d.hidden = true; }, 2800);
 }
 function definirModo(m, avisar) {
-  modo = m;
+  modo = modoAtual = m;
   try { localStorage.setItem('modo', m); } catch { /* sem armazenamento */ }
   $('modo').textContent = m === 'trackpad' ? 'Trackpad' : 'Toque';
   $('modo').setAttribute('aria-label', `Modo de uso: ${$('modo').textContent}`);
@@ -375,7 +384,7 @@ function reiniciarGestos() {
   clearTimeout(longo); pararInercia(); observarQuadro.disconnect();
   if (botoes) { botoes = 0; enviar(); }
   toques.clear(); gesto = null; dois = null;
-  zoom = 1; px = py = 0; aplicar();
+  ampliouSozinho = false; zoom = 1; px = py = 0; aplicar();
   mostrarCursor(false); seta.classList.remove('preso');
 }
 
@@ -388,14 +397,14 @@ function comecarArrasto() {
   if (gesto !== 'um' || moveu) return;
   const t = toques.get(primeiro);
   if (!t) return;
-  if (modo === 'toque') apontar(t.x, t.y);
+  if (modoAtual === 'toque') apontar(t.x, t.y);
   gesto = 'arrasto'; botoes = BOTAO.esquerdo; enviar();
   seta.classList.add('preso');
   navigator.vibrate?.(12);
 }
 
 function tocar(t, quando) {
-  if (modo === 'toque') {
+  if (modoAtual === 'toque') {
     // O segundo toque de um clique duplo repete o ponto do primeiro, como pede o macOS.
     const repete = ultimoToque && quando - ultimoToque.t < 450 && Math.hypot(t.x - ultimoToque.x, t.y - ultimoToque.y) < 28;
     if (!repete) apontar(t.x, t.y);
@@ -441,6 +450,7 @@ cobertura.addEventListener('pointerdown', (e) => {
   toques.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: e.timeStamp, inicio: e.timeStamp });
   if (toques.size === 1) {
     gesto = 'um'; primeiro = e.pointerId; moveu = false;
+    modoAtual = !$('superficie').hidden && e.clientY > $('superficie').getBoundingClientRect().top ? 'trackpad' : modo;
     clearTimeout(longo); longo = setTimeout(comecarArrasto, SEGURAR);
   } else if (toques.size === 2 && gesto === 'um') {
     clearTimeout(longo);
@@ -464,7 +474,7 @@ cobertura.addEventListener('pointermove', (e) => {
       moveu = true; clearTimeout(longo);
       dx = t.x - t.x0; dy = t.y - t.y0;
     }
-    if (modo === 'trackpad') { deslizar(dx, dy, Math.hypot(dx, dy) / dt); enviarNoQuadro(); }
+    if (modoAtual === 'trackpad') { deslizar(dx, dy, Math.hypot(dx, dy) / dt); enviarNoQuadro(); }
     else if (gesto === 'arrasto' || zoom <= 1) { apontar(t.x, t.y); enviarNoQuadro(); }
     else { px += dx; py += dy; aplicar(); }
     return;
@@ -477,7 +487,7 @@ cobertura.addEventListener('pointermove', (e) => {
     else if (Math.hypot(cx - dois.cx0, cy - dois.cy0) > FOLGA) {
       gesto = 'rolar';
       dois.eixo = Math.abs(cx - dois.cx0) > 1.5 * Math.abs(cy - dois.cy0) ? 'x' : 'y';
-      if (modo === 'toque') { apontar(cx, cy); enviar(); }
+      if (modoAtual === 'toque') { apontar(cx, cy); enviar(); }
     }
   }
   if (gesto === 'rolar') {
@@ -504,7 +514,7 @@ function soltar(e) {
     gesto = 'fim';
   } else if (gesto === 'dois') {
     if (valeu && e.timeStamp - dois.t0 < 400) {
-      if (modo === 'toque') apontar(dois.cx, dois.cy);
+      if (modoAtual === 'toque') apontar(dois.cx, dois.cy);
       clicar(BOTAO.direito);
       navigator.vibrate?.(8);
     }
@@ -516,6 +526,50 @@ function soltar(e) {
 }
 cobertura.addEventListener('pointerup', soltar);
 cobertura.addEventListener('pointercancel', soltar);
+
+// ---------- Arranjo ----------
+// Um só aplicativo para todos os aparelhos. No iPhone, inclusive o Duo, a página se reorganiza pelo espaço que tem:
+// deitado, os botões vão para a lateral quando isso deixa a tela do Mac maior; no Duo aberto e em pé,
+// o Mac ocupa a metade de cima e a de baixo tem o trackpad e as teclas (dobrado ao meio, parece um notebook).
+const LATERAL = 92, BARRA = 61;
+function arranjar() {
+  const c = $('controle');
+  if (c.hidden) return;
+  const digitando = document.activeElement === $('teclado'), vv = window.visualViewport;
+  // No iPhone, o teclado cobre a página em vez de encolhê-la. Alturas absurdas, relatadas no Duo, são ignoradas.
+  const coberta = ios && digitando && vv && vv.height > 120 && vv.height < innerHeight - 80;
+  c.style.height = coberta ? vv.height + 'px' : ''; c.style.bottom = coberta ? 'auto' : '';
+  c.style.top = coberta ? Math.max(0, vv.offsetTop) + 'px' : '';
+  c.classList.toggle('coberta', !!coberta);
+  if (!ios) { $('teclas').hidden = !digitando; return; }
+  const e = getComputedStyle(c), n = (v) => parseFloat(v) || 0;
+  const w = c.clientWidth - n(e.paddingLeft) - n(e.paddingRight), h = c.clientHeight - n(e.paddingTop);
+  const base = coberta ? 0 : n(getComputedStyle($('medida')).paddingBottom);
+  const razao = conectada() ? rfb._fbWidth / rfb._fbHeight : 1.6;
+  const lateral = !digitando && w > h && Math.min(w - LATERAL, h * razao) > Math.min(w, (h - BARRA - base) * razao);
+  const mesa = !lateral && !coberta && w >= 600 && h >= 740;
+  c.classList.toggle('lateral', lateral);
+  c.classList.toggle('mesa', mesa);
+  c.classList.toggle('baixa', !!digitando && h < 460);
+  $('teclas').hidden = !(digitando || mesa);
+  // Com o teclado aberto e pouca altura, a imagem ficaria miúda: amplia em torno do cursor e desfaz ao fechar o teclado.
+  const aperto = !!coberta && conectada() && palco.clientHeight * razao < w * 0.7;
+  if (aperto && !ampliouSozinho && zoom <= 1.01) { ampliouSozinho = true; aplicar(); $('ajustar').click(); }
+  else if (!digitando && ampliouSozinho) { ampliouSozinho = false; zoom = 1; px = py = 0; aplicar(); }
+}
+let ampliouSozinho = false;
+// Ao abrir ou fechar o Duo, o iOS avisa antes de a página ter o tamanho novo: confere de novo logo depois.
+let conferencias = [];
+function rearranjar() {
+  conferencias.forEach(clearTimeout);
+  arranjar(); conferencias = [60, 200, 500, 1000].map((t) => setTimeout(arranjar, t));
+}
+addEventListener('resize', rearranjar);
+addEventListener('orientationchange', rearranjar);
+window.visualViewport?.addEventListener('resize', rearranjar);
+window.visualViewport?.addEventListener('scroll', arranjar);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) rearranjar(); });
+new ResizeObserver(arranjar).observe($('medida'));
 
 // ---------- Teclado ----------
 
@@ -549,8 +603,8 @@ caixa.addEventListener('keydown', (e) => {
   const k = { Escape: 'esc', Tab: 'tab', ArrowUp: 'cima', ArrowDown: 'baixo', ArrowLeft: 'esquerda', ArrowRight: 'direita' }[e.key];
   if (k) { e.preventDefault(); tecla(TECLAS[k]); }
 });
-caixa.addEventListener('focus', () => { limparCaixa(); $('teclas').hidden = false; $('abrir-teclado').setAttribute('aria-pressed', 'true'); });
-caixa.addEventListener('blur', () => { $('teclas').hidden = true; $('abrir-teclado').setAttribute('aria-pressed', 'false'); soltarModificadoras(); });
+caixa.addEventListener('focus', () => { limparCaixa(); rearranjar(); $('abrir-teclado').setAttribute('aria-pressed', 'true'); });
+caixa.addEventListener('blur', () => { setTimeout(rearranjar, 0); $('abrir-teclado').setAttribute('aria-pressed', 'false'); soltarModificadoras(); });
 
 // Os botões não tiram o foco da caixa: assim o teclado do celular continua aberto.
 for (const n of ['pointerdown', 'mousedown']) $('barra').addEventListener(n, (e) => { if (e.target.closest('button')) e.preventDefault(); });

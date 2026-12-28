@@ -59,9 +59,11 @@
   <p class="nota rodape">Aparelho autorizado: <b id="meu-nome"></b> · <button id="sair" class="texto">Remover acesso</button></p>
 </main>
 
+<div id="medida" aria-hidden="true"></div>
 <section id="controle" hidden>
   <div id="palco">
     <div id="tela-remota"></div>
+    <div id="superficie" aria-hidden="true" hidden>Trackpad</div>
     <div id="cobertura"></div>
     <svg id="cursor" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M2.2 1.2v18.2l4.7-4.4 3.3 7.4 3.3-1.5-3.2-7.2h6.6z"/></svg>
     <p id="dica-gesto" role="status" hidden></p>
@@ -95,7 +97,7 @@
     </dl>
     <p class="olho">Modo Toque</p>
     <p>O clique acontece onde o dedo toca. Com zoom, um dedo desloca a imagem. Os gestos de dois dedos e o arrasto são os mesmos.</p>
-    <p class="nota">Com o celular na horizontal, a tela do Mac aparece maior.</p>
+    <p class="nota">Com o celular na horizontal, a tela do Mac aparece maior.<span id="ajuda-duo" hidden> No iPhone Duo aberto e na vertical, a metade de baixo serve de trackpad e de teclas; dobrado ao meio, ele se apoia como um notebook.</span></p>
     <button class="principal">Entendi</button>
   </form>
 </dialog>

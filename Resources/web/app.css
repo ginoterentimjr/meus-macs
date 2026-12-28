@@ -43,7 +43,7 @@ input { width: 100%; margin: 0 0 14px; padding: 12px 14px; font-size: 17px; bord
 .numero { margin: 6px 0 14px; font-size: 64px; line-height: 1.1; font-weight: 700; letter-spacing: .1em; text-indent: .1em; color: var(--tinta); }
 .faixa { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; background: #F6DDCF; color: #7A2F0D; font-size: 15px; }
 
-#macs { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+#macs { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
 .mac { background: var(--cartao); border: 1px solid var(--filete); border-top: 4px solid var(--laranja); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .mac.desligado { border-top-color: #CFC4B5; }
 .miniatura { position: relative; aspect-ratio: 16/10; border-radius: 10px; overflow: hidden; background: var(--escuro); display: grid; place-items: center; color: var(--creme); font-size: 14px; text-align: center; padding: 12px; }
@@ -80,7 +80,7 @@ dialog h3 { margin: 0 0 16px; font-size: 21px; line-height: 1.25; color: var(--t
 #cursor.preso path { fill: var(--laranja); stroke: #fff; }
 #cursor.clique { scale: .78; }
 #dica-gesto { position: absolute; left: 50%; top: 12px; z-index: 2; translate: -50% 0; width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 9px 16px; border-radius: 20px; background: rgba(27,21,18,.9); border: 1px solid var(--borda); color: #FBEEE5; font-size: 14px; text-align: center; pointer-events: none; }
-#teclado { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; resize: none; }
+#teclado { position: absolute; left: 0; top: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; resize: none; }
 .estado { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; color: var(--creme); background: var(--escuro); }
 .estado p { max-width: 34ch; margin: 0; }
 .estado .principal { width: auto; min-width: 160px; }
@@ -105,6 +105,24 @@ dialog h3 { margin: 0 0 16px; font-size: 21px; line-height: 1.25; color: var(--t
 .gestos dt { font-weight: 500; color: #FBEEE5; }
 .gestos dd { color: var(--creme); }
 #ajuda .principal { position: sticky; bottom: 0; margin-top: 8px; box-shadow: 0 0 0 8px var(--escuro2); }
+
+/* Arranjos do iPhone e do iPhone Duo (app.js, arranjar) */
+body:has(#controle:not([hidden])) { background: var(--escuro); }
+#medida { position: fixed; left: 0; top: 0; width: 100%; height: 100%; padding-bottom: env(safe-area-inset-bottom); visibility: hidden; pointer-events: none; }
+#superficie { position: absolute; left: 10px; right: 10px; bottom: 10px; display: grid; place-items: center; border: 1px solid var(--borda); border-radius: 20px; background: var(--escuro2); color: #A89C8E; font-size: 14px; }
+.lateral { flex-direction: row !important; }
+.lateral #barra { width: 92px; border-top: 0; border-left: 1px solid var(--borda); padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); align-content: center; }
+.lateral .acoes { grid-template-columns: 1fr; }
+.lateral #barra .acoes button { min-height: 44px; }
+.mesa #teclas { flex-wrap: wrap; justify-content: center; overflow: visible; }
+.mesa #teclas button { min-width: 58px; }
+.mesa #barra { gap: 12px; }
+.coberta #barra { padding-bottom: 8px; }
+.baixa #barra { display: flex; align-items: center; }
+.baixa #teclas { flex: 1; min-width: 0; }
+.baixa .acoes { display: block; }
+.baixa .acoes button:not(#abrir-teclado) { display: none; }
+.baixa #barra .acoes button { padding: 0 12px; }
 
 /* Com mouse de verdade (computador), o noVNC trata o ponteiro diretamente. */
 @media (hover: hover) and (pointer: fine) {

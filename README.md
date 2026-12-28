@@ -76,6 +76,7 @@ No Mac que fica ligado por mais tempo, clique no ícone de celular do painel, de
 - Cada aparelho tem chave própria e só entra depois de autorizado. O código de cadastro vale 10 minutos, uma única vez, e é anulado após 5 erros. Remover um aparelho encerra o acesso na hora. O cadastro fica em `~/Library/Application Support/MeusMacs/celulares.json`, sem as chaves.
 - O controle usa o Compartilhamento de Tela do macOS, com o usuário e a senha do Mac.
 - Gestos no controle: um dedo desliza o cursor e o toque clica (modo Trackpad, o padrão), ou o clique acontece onde o dedo toca (modo Toque). Dois dedos rolam, a pinça aproxima, o toque com dois dedos é o clique secundário e tocar, segurar e deslizar arrasta. O botão **?** mostra o guia.
+- Uma só versão para todos os aparelhos: no iPhone, inclusive o iPhone Duo, a página se reorganiza pelo espaço disponível. Deitado, os botões vão para a lateral; no Duo aberto e em pé, o Mac fica na metade de cima e o trackpad e as teclas na de baixo. No Duo, adicione à Tela de Início só depois desta versão: o iOS lê a barra de estado nesse momento.
 - `Resources/web/novnc.js` é o [noVNC](https://github.com/novnc/noVNC) 1.7.0 (MPL-2.0), gerado com `esbuild core/rfb.js --bundle --minify --format=esm --target=es2022`, sem a linha `supportsWebCodecsH264Decode = await …` de `core/util/browser.js`: em alguns celulares esse teste nunca termina e o controle fica em "Conectando".
 
 ## Atualizar
